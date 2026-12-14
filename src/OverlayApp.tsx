@@ -322,6 +322,10 @@ export default function OverlayApp() {
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        handleCancel();
+      }}
       className="fixed inset-0 h-screen w-screen cursor-crosshair overflow-hidden select-none"
     >
       {session ? (

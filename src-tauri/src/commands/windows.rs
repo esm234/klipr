@@ -1,7 +1,18 @@
 use crate::core::library::CaptureItem;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+
+/// Serializes WebView2 window creation on Windows so two secondary windows
+/// (e.g. dock, overlay, preview, recording pill) never race COM initialization.
+static WINDOW_BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
+pub fn window_build_guard() -> std::sync::MutexGuard<'static, ()> {
+    WINDOW_BUILD_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 #[derive(Default)]
 pub struct PreviewState {
@@ -9,6 +20,8 @@ pub struct PreviewState {
 }
 
 pub fn build_or_show_quick_dock(app: &AppHandle) -> Result<(), String> {
+    let _guard = window_build_guard();
+
     if let Some(win) = app.get_webview_window("dock") {
         let _ = win.show();
         return Ok(());
@@ -32,8 +45,9 @@ pub fn build_or_show_quick_dock(app: &AppHandle) -> Result<(), String> {
     if let Ok(Some(monitor)) = app.primary_monitor() {
         let scale = monitor.scale_factor();
         let size = monitor.size();
+        let logical_w = f64::from(size.width) / scale;
         let logical_h = f64::from(size.height) / scale;
-        let x = 18.0;
+        let x = ((logical_w - dock_w) / 2.0).max(16.0);
         let y = (logical_h - dock_h - 62.0).max(16.0);
         builder = builder.position(x, y);
     }
@@ -70,6 +84,8 @@ pub fn open_post_capture_preview(app: &AppHandle, item: &CaptureItem) -> Result<
             .map_err(|_| "Preview state lock poisoned".to_string())?;
         *guard = Some(item.clone());
     }
+
+    let _guard = window_build_guard();
 
     if let Some(win) = app.get_webview_window("preview") {
         let _ = app.emit_to("preview", "preview-capture-ready", item);

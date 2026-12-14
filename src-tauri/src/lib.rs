@@ -3,16 +3,19 @@ mod core;
 mod shortcuts;
 mod tray;
 
-use commands::capture::{prewarm_overlay_window, OverlayState};
+use commands::capture::{prewarm_background_windows, OverlayState};
 use commands::recorder::{stop_recording_if_active, RecorderState};
 use commands::settings::SettingsState;
-use commands::windows::{sync_quick_dock, PreviewState};
+use commands::windows::PreviewState;
 use tauri::http::{header, Response, StatusCode};
 use tauri::{Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tray::show_main_window(app);
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
@@ -53,10 +56,7 @@ pub fn run() {
 
             tray::setup_tray(app.handle())?;
             shortcuts::sync_global_shortcuts(app.handle(), &initial_config);
-            prewarm_overlay_window(app.handle().clone());
-            if initial_config.app.show_quick_dock {
-                sync_quick_dock(app.handle(), true);
-            }
+            prewarm_background_windows(app.handle().clone(), initial_config.app.show_quick_dock);
             Ok(())
         })
         .on_window_event(|window, event| {

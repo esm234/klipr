@@ -1,6 +1,6 @@
 use crate::commands::capture::{cleanup_overlay_window, OverlayState};
 use crate::commands::settings::SettingsState;
-use crate::commands::windows::{build_or_show_quick_dock, hide_quick_dock};
+use crate::commands::windows::{build_or_show_quick_dock, hide_quick_dock, window_build_guard};
 use crate::core::capture::NormalizedRegion;
 use crate::core::library::CaptureItem;
 use crate::core::recorder::{
@@ -39,6 +39,8 @@ fn close_recording_pill(app: &AppHandle) {
 }
 
 fn open_recording_pill(app: &AppHandle) {
+    let _guard = window_build_guard();
+
     if let Some(pill) = app.get_webview_window("recording") {
         let _ = pill.show();
         return;

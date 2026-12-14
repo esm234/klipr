@@ -13,6 +13,14 @@ export default defineConfig({
     },
   },
   clearScreen: false,
+  optimizeDeps: {
+    include: [
+      "@tauri-apps/api/core",
+      "@tauri-apps/api/event",
+      "@tauri-apps/api/window",
+      "@tauri-apps/plugin-dialog",
+    ],
+  },
   server: {
     port: 1420,
     strictPort: true,

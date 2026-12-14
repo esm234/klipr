@@ -1,6 +1,7 @@
 use crate::commands::settings::SettingsState;
 use crate::commands::windows::{
     build_or_show_quick_dock, hide_preview_window, hide_quick_dock, open_post_capture_preview,
+    window_build_guard,
 };
 use crate::core::capture::{
     build_preview_url, capture_primary_monitor, crop_normalized, encode_fast_bmp, save_screenshot,
@@ -28,6 +29,8 @@ fn should_show_quick_dock(app: &AppHandle) -> bool {
 }
 
 fn build_overlay_window(app: &AppHandle) -> Result<(), String> {
+    let _guard = window_build_guard();
+
     if app.get_webview_window("overlay").is_some() {
         return Ok(());
     }
@@ -49,12 +52,16 @@ fn build_overlay_window(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Pre-warms the hidden overlay WebView2 window once after startup so pressing
-/// Alt+S reveals the capture selector instantaneously without cold-booting WebView2.
-pub fn prewarm_overlay_window(app: AppHandle) {
+/// Pre-warms the hidden overlay WebView2 window and optional Quick Dock serially
+/// after startup so Windows WebView2 never experiences concurrent COM init races.
+pub fn prewarm_background_windows(app: AppHandle, show_quick_dock: bool) {
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(350));
+        std::thread::sleep(Duration::from_millis(550));
         let _ = build_overlay_window(&app);
+        if show_quick_dock {
+            std::thread::sleep(Duration::from_millis(250));
+            let _ = build_or_show_quick_dock(&app);
+        }
     });
 }
 
