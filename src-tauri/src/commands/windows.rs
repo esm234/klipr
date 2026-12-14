@@ -19,6 +19,7 @@ pub fn window_build_guard() -> std::sync::MutexGuard<'static, ()> {
 }
 
 #[cfg(target_os = "windows")]
+#[link(name = "user32")]
 extern "system" {
     fn SetWindowDisplayAffinity(hwnd: isize, dw_affinity: u32) -> i32;
     fn SetWindowPos(

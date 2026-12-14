@@ -9,36 +9,50 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4F46E5.svg" alt="MIT License" /></a>
+  <a href="https://github.com/esm234/klipr/actions/workflows/ci.yml"><img src="https://github.com/esm234/klipr/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5865F2.svg" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/tauri-v2-24C8DB.svg" alt="Tauri v2" />
   <img src="https://img.shields.io/badge/rust-stable-orange.svg" alt="Rust" />
 </p>
 
 ---
 
-## Features & Roadmap
+## Features
 
-- [x] Tauri v2 + Rust + React + TypeScript project foundation & CI
-- [x] Clean, native-inspired UI shell with customizable settings & shortcuts
-- [x] Local media library for screenshots and recordings (preview, copy, delete)
-- [x] System tray integration & customizable global capture shortcut (e.g. `Alt+S`)
-- [x] Region and fullscreen capture overlay for screenshots
-- [x] Region and fullscreen screen recording with floating status pill
-- [x] Built-in quick image editor (crop, arrows, shapes, text, blur)
+- **Instant Region & Fullscreen Capture:** Press `Alt+S` (fully customizable) to freeze the screen via an in-memory BMP pipeline and select any region or fullscreen with live pixel dimensions.
+- **Post-Capture Quick Preview & Annotation:** Pops up right after capturing with fast dual-layer canvas tools (**Rectangle**, **Arrow**, **Pen**, **Text**, **Blur/Pixelate**, **Crop**, **Undo/Redo**), one-click **Copy**, **Save**, and **Delete** (toggleable in Settings).
+- **FFmpeg Screen Recording:** Record any selected region or fullscreen to H.264 MP4 (`30`/`60 fps`, configurable quality) with automatic thumbnail generation and a draggable floating recording pill (`Alt+R`).
+- **Floating Quick Dock:** Compact, draggable always-on-top dock excluded from OS screen capture (`WDA_EXCLUDEFROMCAPTURE` on Windows) for one-click screenshot, video, library, and settings access (toggleable in Settings & Tray).
+- **Local Media Library:** Browse, search, preview, edit, copy to clipboard, reveal in folder, or safely delete saved captures.
+- **Clean Native UI:** Minimal light, dark, and system themes with instant auto-saving settings and System Tray integration.
 
 ## Architecture
 
 ```text
 klipr/
-├── src/                    # React + TypeScript + Tailwind frontend
-│   ├── components/         # UI primitives, icons, library, editor, overlay
-│   ├── lib/                # Typed Tauri IPC command wrappers
-│   ├── styles/             # Design tokens and global CSS
-│   └── types/              # Shared frontend types
-└── src-tauri/              # Rust native backend
+├── .github/workflows/ci.yml   # TypeScript, ESLint, Vite, rustfmt, Clippy, cargo test
+├── src/                       # React 19 + TypeScript + Tailwind v4 frontend
+│   ├── components/
+│   │   ├── editor/            # Dual-layer HTML5 canvas image editor
+│   │   ├── icons/             # Unified stroke SVG icon component
+│   │   ├── layout/            # Sidebar, PageHeader, SettingsCard, SettingsRow
+│   │   ├── library/           # CaptureGrid, memoized CaptureCard, Lightbox preview
+│   │   ├── overlay/           # CaptureToolbar for the fullscreen selector
+│   │   ├── ui/                # KbdBadge, ShortcutRecorder, ToggleSwitch, SegmentedControl
+│   │   └── views/             # Shortcuts, Capture & Video, Storage, Preferences, About
+│   ├── hooks/                 # useCaptures, useSettings, useTheme
+│   ├── lib/                   # Typed Tauri IPC wrappers & formatters
+│   ├── App.tsx                # Main library & settings window
+│   ├── OverlayApp.tsx         # Pre-warmed rAF region selector overlay
+│   ├── PreviewApp.tsx         # Post-capture quick preview & annotation window
+│   ├── RecordingPillApp.tsx   # Draggable floating recording status pill
+│   └── DockApp.tsx            # Draggable floating quick-access dock
+└── src-tauri/                 # Rust native backend
     └── src/
-        ├── commands/       # Tauri IPC handlers
-        └── core/           # Capture, recording, storage, and config modules
+        ├── commands/          # Tauri IPC handlers (capture, library, recorder, settings, windows)
+        ├── core/              # capture.rs, recorder.rs, library.rs, config.rs
+        ├── shortcuts.rs       # Live global hotkey registration
+        └── tray.rs            # System tray icon & menu
 ```
 
 ## Getting Started
@@ -48,7 +62,7 @@ klipr/
 - **Node.js** 20+ & **pnpm**
 - **Rust** stable toolchain (`rustup`)
 - **Tauri v2** OS prerequisites ([guide](https://v2.tauri.app/start/prerequisites/))
-- **FFmpeg** on `PATH` (used for screen recording)
+- **FFmpeg** on `PATH` (used for screen recording & video thumbnails)
 
 ### Run Locally
 
@@ -59,7 +73,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-### Build
+### Build Release Installer
 
 ```bash
 pnpm tauri build
