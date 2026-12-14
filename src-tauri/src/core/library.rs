@@ -148,6 +148,106 @@ pub fn safe_delete_capture(save_dir: &Path, target_path: &Path) -> Result<(), St
     Ok(())
 }
 
+pub fn safe_save_edited_image(
+    save_dir: &Path,
+    original_path: &Path,
+    png_bytes: &[u8],
+    save_as_copy: bool,
+) -> Result<CaptureItem, String> {
+    let canonical_root = fs::canonicalize(save_dir)
+        .map_err(|e| format!("Failed to resolve captures directory: {e}"))?;
+    let canonical_orig = fs::canonicalize(original_path)
+        .map_err(|e| format!("Original image does not exist: {e}"))?;
+
+    if !canonical_orig.starts_with(&canonical_root) || !canonical_orig.is_file() {
+        return Err("Refusing to write image outside the Klipr captures directory".to_string());
+    }
+
+    let decoded = image::load_from_memory(png_bytes)
+        .map_err(|e| format!("Invalid edited image data: {e}"))?;
+
+    let target_path = if save_as_copy {
+        let stem = canonical_orig
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("capture");
+        let mut candidate = canonical_root.join(format!("{stem}-edited.png"));
+        let mut idx = 2u32;
+        while candidate.exists() {
+            candidate = canonical_root.join(format!("{stem}-edited-{idx}.png"));
+            idx += 1;
+        }
+        candidate
+    } else {
+        canonical_orig.clone()
+    };
+
+    let ext = target_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("png")
+        .to_ascii_lowercase();
+
+    match ext.as_str() {
+        "jpg" | "jpeg" => decoded
+            .to_rgb8()
+            .save_with_format(&target_path, image::ImageFormat::Jpeg)
+            .map_err(|e| format!("Failed to save edited JPG: {e}"))?,
+        "webp" => decoded
+            .save_with_format(&target_path, image::ImageFormat::WebP)
+            .map_err(|e| format!("Failed to save edited WebP: {e}"))?,
+        _ => decoded
+            .save_with_format(&target_path, image::ImageFormat::Png)
+            .map_err(|e| format!("Failed to save edited PNG: {e}"))?,
+    }
+
+    let metadata =
+        fs::metadata(&target_path).map_err(|e| format!("Failed to read saved file: {e}"))?;
+    let created_at_ms = metadata
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+
+    let name = target_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("edited.png")
+        .to_string();
+
+    Ok(CaptureItem {
+        id: name.clone(),
+        name,
+        path: target_path.to_string_lossy().to_string(),
+        kind: CaptureKind::Screenshot,
+        extension: ext,
+        size_bytes: metadata.len(),
+        created_at_ms,
+        width: Some(decoded.width()),
+        height: Some(decoded.height()),
+        thumbnail_path: None,
+    })
+}
+
+pub fn copy_png_bytes_to_clipboard(png_bytes: &[u8]) -> Result<(), String> {
+    let dynamic = image::load_from_memory(png_bytes)
+        .map_err(|e| format!("Failed to decode edited image: {e}"))?;
+    let rgba = dynamic.to_rgba8();
+    let (width, height) = rgba.dimensions();
+
+    let mut clipboard =
+        Clipboard::new().map_err(|e| format!("Failed to access system clipboard: {e}"))?;
+    clipboard
+        .set_image(ImageData {
+            width: width as usize,
+            height: height as usize,
+            bytes: Cow::Owned(rgba.into_raw()),
+        })
+        .map_err(|e| format!("Failed to copy edited image to clipboard: {e}"))?;
+    Ok(())
+}
+
 pub fn copy_image_to_clipboard(path: &Path) -> Result<(), String> {
     let dynamic = image::open(path).map_err(|e| format!("Failed to decode image: {e}"))?;
     let rgba = dynamic.to_rgba8();

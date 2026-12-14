@@ -56,6 +56,8 @@ pub fn run() {
             commands::library::delete_capture,
             commands::library::copy_capture_to_clipboard,
             commands::library::reveal_capture,
+            commands::library::save_edited_image,
+            commands::library::copy_edited_image,
             commands::capture::open_capture_overlay,
             commands::capture::show_overlay_window,
             commands::capture::get_overlay_session,
