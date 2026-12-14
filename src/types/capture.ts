@@ -13,3 +13,18 @@ export interface CaptureItem {
   height: number | null;
   thumbnailPath: string | null;
 }
+
+export interface NormalizedRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface OverlaySessionInfo {
+  previewPath: string;
+  screenWidth: number;
+  screenHeight: number;
+  monitorX: number;
+  monitorY: number;
+}

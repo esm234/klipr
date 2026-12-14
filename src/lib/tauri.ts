@@ -1,7 +1,11 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { AppInfo } from "@/types/app";
-import type { CaptureItem } from "@/types/capture";
+import type {
+  CaptureItem,
+  NormalizedRegion,
+  OverlaySessionInfo,
+} from "@/types/capture";
 import {
   DEFAULT_SETTINGS,
   type FfmpegStatus,
@@ -107,4 +111,31 @@ export async function copyCaptureToClipboard(path: string): Promise<void> {
 export async function revealCapture(path: string): Promise<void> {
   if (!isTauriRuntime()) return;
   await invoke("reveal_capture", { path });
+}
+
+export async function openCaptureOverlay(hideMain = true): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("open_capture_overlay", { hideMain });
+}
+
+export async function getOverlaySession(): Promise<OverlaySessionInfo | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<OverlaySessionInfo | null>("get_overlay_session");
+}
+
+export async function confirmScreenshotCapture(
+  region: NormalizedRegion | null
+): Promise<CaptureItem | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<CaptureItem>("confirm_screenshot_capture", { region });
+}
+
+export async function cancelCaptureOverlay(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("cancel_capture_overlay");
+}
+
+export async function captureFullscreenNow(): Promise<CaptureItem | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<CaptureItem>("capture_fullscreen_now");
 }
