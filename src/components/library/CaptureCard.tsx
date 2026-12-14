@@ -11,6 +11,7 @@ import type { CaptureItem } from "@/types/capture";
 interface CaptureCardProps {
   item: CaptureItem;
   onPreview: (item: CaptureItem) => void;
+  onEdit: (item: CaptureItem) => void;
   onCopy: (item: CaptureItem) => Promise<void>;
   onReveal: (item: CaptureItem) => Promise<void>;
   onDelete: (item: CaptureItem) => Promise<void>;
@@ -19,6 +20,7 @@ interface CaptureCardProps {
 export function CaptureCard({
   item,
   onPreview,
+  onEdit,
   onCopy,
   onReveal,
   onDelete,
@@ -29,9 +31,9 @@ export function CaptureCard({
   const dims = formatDimensions(item.width, item.height);
   const previewSrc =
     item.kind === "screenshot"
-      ? toAssetUrl(item.path)
+      ? `${toAssetUrl(item.path)}?v=${item.createdAtMs}`
       : item.thumbnailPath
-        ? toAssetUrl(item.thumbnailPath)
+        ? `${toAssetUrl(item.thumbnailPath)}?v=${item.createdAtMs}`
         : null;
 
   const handleCopy = async (event: React.MouseEvent) => {
@@ -94,15 +96,28 @@ export function CaptureCard({
 
         <div className="absolute right-2 bottom-2 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
           {item.kind === "screenshot" ? (
-            <button
-              type="button"
-              onClick={(event) => void handleCopy(event)}
-              title="Copy image to clipboard"
-              className="inline-flex h-7 items-center gap-1 rounded-[7px] bg-black/70 px-2 text-[11.5px] font-medium text-white backdrop-blur-xs transition hover:bg-black/85"
-            >
-              <Icon name={copied ? "check" : "copy"} size={13} />
-              {copied ? "Copied" : null}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onEdit(item);
+                }}
+                title="Edit screenshot"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-black/70 text-white backdrop-blur-xs transition hover:bg-black/85"
+              >
+                <Icon name="edit" size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={(event) => void handleCopy(event)}
+                title="Copy image to clipboard"
+                className="inline-flex h-7 items-center gap-1 rounded-[7px] bg-black/70 px-2 text-[11.5px] font-medium text-white backdrop-blur-xs transition hover:bg-black/85"
+              >
+                <Icon name={copied ? "check" : "copy"} size={13} />
+                {copied ? "Copied" : null}
+              </button>
+            </>
           ) : null}
 
           <button

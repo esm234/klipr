@@ -114,6 +114,26 @@ export async function revealCapture(path: string): Promise<void> {
   await invoke("reveal_capture", { path });
 }
 
+export async function saveEditedImage(
+  originalPath: string,
+  pngBytes: Uint8Array,
+  saveAsCopy: boolean
+): Promise<CaptureItem | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<CaptureItem>("save_edited_image", {
+    originalPath,
+    pngBytes: Array.from(pngBytes),
+    saveAsCopy,
+  });
+}
+
+export async function copyEditedImage(pngBytes: Uint8Array): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("copy_edited_image", {
+    pngBytes: Array.from(pngBytes),
+  });
+}
+
 export async function openCaptureOverlay(hideMain = true): Promise<void> {
   if (!isTauriRuntime()) return;
   await invoke("open_capture_overlay", { hideMain });

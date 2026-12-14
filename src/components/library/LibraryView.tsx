@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ImageEditorModal } from "@/components/editor/ImageEditorModal";
 import { Icon } from "@/components/icons/Icon";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { CaptureCard } from "@/components/library/CaptureCard";
@@ -53,6 +54,7 @@ export function LibraryView({
   const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [editingItem, setEditingItem] = useState<CaptureItem | null>(null);
 
   const copy = HEADER_COPY[filter];
 
@@ -185,6 +187,7 @@ export function LibraryView({
               key={item.id}
               item={item}
               onPreview={(selected) => setPreviewId(selected.id)}
+              onEdit={(selected) => setEditingItem(selected)}
               onCopy={(selected) => onCopy(selected.path)}
               onReveal={(selected) => onReveal(selected.path)}
               onDelete={(selected) => onDelete(selected.path)}
@@ -201,9 +204,21 @@ export function LibraryView({
           onClose={() => setPreviewId(null)}
           onPrev={() => setPreviewId(filtered[previewIndex - 1].id)}
           onNext={() => setPreviewId(filtered[previewIndex + 1].id)}
+          onEdit={(selected) => {
+            setPreviewId(null);
+            setEditingItem(selected);
+          }}
           onCopy={(selected) => onCopy(selected.path)}
           onReveal={(selected) => onReveal(selected.path)}
           onDelete={(selected) => onDelete(selected.path)}
+        />
+      ) : null}
+
+      {editingItem ? (
+        <ImageEditorModal
+          item={editingItem}
+          onClose={() => setEditingItem(null)}
+          onSaved={onRefresh}
         />
       ) : null}
     </div>

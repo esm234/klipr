@@ -15,6 +15,7 @@ interface MediaPreviewModalProps {
   onClose: () => void;
   onPrev: () => void;
   onNext: () => void;
+  onEdit: (item: CaptureItem) => void;
   onCopy: (item: CaptureItem) => Promise<void>;
   onReveal: (item: CaptureItem) => Promise<void>;
   onDelete: (item: CaptureItem) => Promise<void>;
@@ -27,6 +28,7 @@ export function MediaPreviewModal({
   onClose,
   onPrev,
   onNext,
+  onEdit,
   onCopy,
   onReveal,
   onDelete,
@@ -43,7 +45,7 @@ export function MediaPreviewModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [hasNext, hasPrev, onClose, onNext, onPrev]);
 
-  const mediaUrl = toAssetUrl(item.path);
+  const mediaUrl = `${toAssetUrl(item.path)}?v=${item.createdAtMs}`;
   const dims = formatDimensions(item.width, item.height);
 
   const handleCopy = async () => {
@@ -90,14 +92,24 @@ export function MediaPreviewModal({
 
         <div className="flex shrink-0 items-center gap-2">
           {item.kind === "screenshot" ? (
-            <button
-              type="button"
-              onClick={() => void handleCopy()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-white/10 px-3 text-[12.5px] font-medium text-white transition hover:bg-white/18"
-            >
-              <Icon name={copied ? "check" : "copy"} size={14} />
-              {copied ? "Copied" : "Copy image"}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => onEdit(item)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[#5865F2] px-3 text-[12.5px] font-semibold text-white transition hover:bg-[#4752C4]"
+              >
+                <Icon name="edit" size={14} />
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopy()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-white/10 px-3 text-[12.5px] font-medium text-white transition hover:bg-white/18"
+              >
+                <Icon name={copied ? "check" : "copy"} size={14} />
+                {copied ? "Copied" : "Copy image"}
+              </button>
+            </>
           ) : null}
 
           <button
