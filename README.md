@@ -15,7 +15,23 @@
   <img src="https://img.shields.io/badge/rust-stable-orange.svg" alt="Rust" />
 </p>
 
+<p align="center">
+  <img src="assets/screenshots/demo.gif" alt="Klipr walkthrough" width="880" />
+</p>
+
 ---
+
+## Screenshots
+
+| Light Mode | Dark Mode |
+| --- | --- |
+| ![Klipr Library Light Mode](assets/screenshots/library-light.png) | ![Klipr Library Dark Mode](assets/screenshots/library-dark.png) |
+
+<details>
+<summary>Shortcuts &amp; Capture Settings</summary>
+<br />
+<img src="assets/screenshots/shortcuts-light.png" alt="Klipr Shortcuts Settings" width="820" />
+</details>
 
 ## Features
 
