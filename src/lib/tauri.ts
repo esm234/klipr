@@ -1,6 +1,7 @@
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { AppInfo } from "@/types/app";
+import type { CaptureItem } from "@/types/capture";
 import {
   DEFAULT_SETTINGS,
   type FfmpegStatus,
@@ -11,6 +12,11 @@ const STORAGE_FALLBACK_KEY = "klipr_settings_fallback";
 
 function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export function toAssetUrl(filePath: string): string {
+  if (!isTauriRuntime()) return filePath;
+  return convertFileSrc(filePath);
 }
 
 export async function getAppInfo(): Promise<AppInfo> {
@@ -25,7 +31,14 @@ export async function getSettings(): Promise<KliprConfig> {
     const saved = localStorage.getItem(STORAGE_FALLBACK_KEY);
     if (!saved) return DEFAULT_SETTINGS;
     try {
-      return { ...DEFAULT_SETTINGS, ...JSON.parse(saved) };
+      const parsed = JSON.parse(saved) as Partial<KliprConfig>;
+      return {
+        shortcuts: { ...DEFAULT_SETTINGS.shortcuts, ...parsed.shortcuts },
+        capture: { ...DEFAULT_SETTINGS.capture, ...parsed.capture },
+        recording: { ...DEFAULT_SETTINGS.recording, ...parsed.recording },
+        storage: { ...DEFAULT_SETTINGS.storage, ...parsed.storage },
+        app: { ...DEFAULT_SETTINGS.app, ...parsed.app },
+      };
     } catch {
       return DEFAULT_SETTINGS;
     }
@@ -74,4 +87,24 @@ export async function pickDirectory(
     title: "Select Klipr Captures Folder",
   });
   return typeof result === "string" ? result : null;
+}
+
+export async function listCaptures(): Promise<CaptureItem[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<CaptureItem[]>("list_captures");
+}
+
+export async function deleteCapture(path: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("delete_capture", { path });
+}
+
+export async function copyCaptureToClipboard(path: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("copy_capture_to_clipboard", { path });
+}
+
+export async function revealCapture(path: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("reveal_capture", { path });
 }

@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Sidebar, type NavSectionId } from "@/components/layout/Sidebar";
+import { LibraryView } from "@/components/library/LibraryView";
 import { AboutView } from "@/components/views/AboutView";
 import { CaptureSettingsView } from "@/components/views/CaptureSettingsView";
-import { LibraryPlaceholderView } from "@/components/views/LibraryPlaceholderView";
 import { PreferencesView } from "@/components/views/PreferencesView";
 import { ShortcutsView } from "@/components/views/ShortcutsView";
 import { StorageView } from "@/components/views/StorageView";
+import { useCaptures } from "@/hooks/useCaptures";
 import { useSettings } from "@/hooks/useSettings";
+import { useTheme } from "@/hooks/useTheme";
 import { getAppInfo } from "@/lib/tauri";
 import type { AppInfo } from "@/types/app";
 
@@ -29,6 +31,17 @@ export default function App() {
     refreshFfmpegStatus,
     reset,
   } = useSettings();
+  const { resolvedTheme } = useTheme(settings.app.theme);
+  const {
+    captures,
+    counts,
+    loading: capturesLoading,
+    error: capturesError,
+    refresh: refreshCaptures,
+    remove: removeCapture,
+    copy: copyCapture,
+    reveal: revealCapture,
+  } = useCaptures(settings.storage.saveDirectory);
 
   useEffect(() => {
     getAppInfo()
@@ -36,45 +49,84 @@ export default function App() {
       .catch(() => setAppInfo(DEFAULT_APP_INFO));
   }, []);
 
+  const handleToggleTheme = () => {
+    const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
+    void patchSettings((prev) => ({
+      ...prev,
+      app: { ...prev.app, theme: nextTheme },
+    }));
+  };
+
+  const isLibraryView =
+    activeSection === "all-captures" ||
+    activeSection === "screenshots" ||
+    activeSection === "recordings";
+
   return (
     <div className="flex h-full w-full overflow-hidden bg-canvas text-ink">
       <Sidebar
         active={activeSection}
         onSelect={setActiveSection}
         captureShortcut={settings.shortcuts.captureOverlay}
+        resolvedTheme={resolvedTheme}
+        onToggleTheme={handleToggleTheme}
+        counts={counts}
       />
 
       <main className="flex-1 overflow-y-auto px-9 py-7">
-        <div className="mx-auto max-w-[780px]">
+        <div
+          className={`mx-auto ${isLibraryView ? "max-w-[980px]" : "max-w-[780px]"}`}
+        >
           {error ? (
-            <div className="mb-4 rounded-[10px] border border-[#FECDCA] bg-[#FEF3F2] px-4 py-2.5 text-[12.5px] font-medium text-[#B42318]">
+            <div className="mb-4 rounded-[10px] border border-danger-border bg-danger-bg px-4 py-2.5 text-[12.5px] font-medium text-danger">
               {error}
             </div>
           ) : null}
 
           {loading ? (
             <div className="space-y-4 animate-pulse">
-              <div className="h-12 w-56 rounded-xl bg-[#ECECEF]" />
-              <div className="h-52 rounded-[14px] bg-[#ECECEF]" />
+              <div className="h-12 w-56 rounded-xl bg-surface-subtle" />
+              <div className="h-52 rounded-[14px] bg-surface-subtle" />
             </div>
           ) : (
             <>
               {activeSection === "all-captures" && (
-                <LibraryPlaceholderView
+                <LibraryView
                   filter="all"
+                  captures={captures}
+                  loading={capturesLoading}
+                  error={capturesError}
                   captureShortcut={settings.shortcuts.captureOverlay}
+                  onRefresh={refreshCaptures}
+                  onCopy={copyCapture}
+                  onReveal={revealCapture}
+                  onDelete={removeCapture}
                 />
               )}
               {activeSection === "screenshots" && (
-                <LibraryPlaceholderView
+                <LibraryView
                   filter="screenshots"
+                  captures={captures}
+                  loading={capturesLoading}
+                  error={capturesError}
                   captureShortcut={settings.shortcuts.captureOverlay}
+                  onRefresh={refreshCaptures}
+                  onCopy={copyCapture}
+                  onReveal={revealCapture}
+                  onDelete={removeCapture}
                 />
               )}
               {activeSection === "recordings" && (
-                <LibraryPlaceholderView
+                <LibraryView
                   filter="recordings"
+                  captures={captures}
+                  loading={capturesLoading}
+                  error={capturesError}
                   captureShortcut={settings.shortcuts.captureOverlay}
+                  onRefresh={refreshCaptures}
+                  onCopy={copyCapture}
+                  onReveal={revealCapture}
+                  onDelete={removeCapture}
                 />
               )}
               {activeSection === "shortcuts" && (
