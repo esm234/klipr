@@ -21,6 +21,54 @@ pub fn window_build_guard() -> std::sync::MutexGuard<'static, ()> {
 #[cfg(target_os = "windows")]
 extern "system" {
     fn SetWindowDisplayAffinity(hwnd: isize, dw_affinity: u32) -> i32;
+    fn SetWindowPos(
+        hwnd: isize,
+        hwnd_insert_after: isize,
+        x: i32,
+        y: i32,
+        cx: i32,
+        cy: i32,
+        flags: u32,
+    ) -> i32;
+}
+
+/// Re-asserts `HWND_TOPMOST` (optionally moving to `pos`) so floating utility bars
+/// remain clickable and draggable even if placed over the Windows taskbar region.
+pub fn promote_window_topmost(window: &WebviewWindow, pos: Option<PhysicalPosition<i32>>) {
+    #[cfg(target_os = "windows")]
+    {
+        const HWND_TOPMOST: isize = -1;
+        const SWP_NOSIZE: u32 = 0x0001;
+        const SWP_NOMOVE: u32 = 0x0002;
+        const SWP_NOACTIVATE: u32 = 0x0010;
+        const SWP_SHOWWINDOW: u32 = 0x0040;
+
+        if let Ok(hwnd) = window.hwnd() {
+            let (x, y, flags) = match pos {
+                Some(p) => (p.x, p.y, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW),
+                None => (0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE),
+            };
+            unsafe {
+                let _ = SetWindowPos(hwnd.0 as isize, HWND_TOPMOST, x, y, 0, 0, flags);
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Some(p) = pos {
+            let _ = window.set_position(p);
+        }
+        let _ = window.set_always_on_top(true);
+    }
+}
+
+pub fn promote_quick_dock_topmost(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("dock") {
+        if win.is_visible().unwrap_or(false) {
+            promote_window_topmost(&win, None);
+        }
+    }
 }
 
 /// Excludes a floating utility window (Quick Dock, Recording Pill) from OS screen
@@ -57,11 +105,9 @@ pub fn build_or_show_quick_dock(app: &AppHandle) -> Result<(), String> {
             .lock()
             .ok()
             .and_then(|mut g| g.take());
-        if let Some(pos) = saved {
-            let _ = win.set_position(pos);
-        }
         let _ = win.show();
         exclude_window_from_capture(&win);
+        promote_window_topmost(&win, saved);
         return Ok(());
     }
 
@@ -94,6 +140,7 @@ pub fn build_or_show_quick_dock(app: &AppHandle) -> Result<(), String> {
         .build()
         .map_err(|e| format!("Failed to create Quick Dock window: {e}"))?;
     exclude_window_from_capture(&win);
+    promote_window_topmost(&win, None);
     Ok(())
 }
 
@@ -129,9 +176,8 @@ pub fn restore_quick_dock_after_capture(app: &AppHandle) {
         .lock()
         .ok()
         .and_then(|mut g| g.take());
-    if let Some(pos) = saved {
-        let _ = win.set_position(pos);
-    }
+    exclude_window_from_capture(&win);
+    promote_window_topmost(&win, saved);
 }
 
 pub fn hide_quick_dock(app: &AppHandle) {

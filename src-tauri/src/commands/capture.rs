@@ -158,6 +158,14 @@ pub fn open_capture_overlay_inner(
     }
 
     let _ = app.emit_to("overlay", "overlay-session-ready", &session_info);
+
+    // Wake and focus the overlay window directly from Rust so a hidden WebView2
+    // suspended by Chromium occlusion never stalls Alt+S waiting for JS onLoad.
+    if let Some(overlay_win) = app.get_webview_window("overlay") {
+        let _ = overlay_win.show();
+        let _ = overlay_win.set_focus();
+    }
+
     Ok(())
 }
 

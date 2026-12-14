@@ -6,7 +6,7 @@ mod tray;
 use commands::capture::{prewarm_background_windows, OverlayState};
 use commands::recorder::{stop_recording_if_active, RecorderState};
 use commands::settings::SettingsState;
-use commands::windows::PreviewState;
+use commands::windows::{promote_quick_dock_topmost, PreviewState};
 use tauri::http::{header, Response, StatusCode};
 use tauri::{Manager, WindowEvent};
 
@@ -71,6 +71,11 @@ pub fn run() {
                     if minimize_to_tray {
                         let _ = window.hide();
                         api.prevent_close();
+                        let handle = window.app_handle().clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_millis(80));
+                            promote_quick_dock_topmost(&handle);
+                        });
                     } else {
                         let handle = window.app_handle().clone();
                         std::thread::spawn(move || {
