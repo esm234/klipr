@@ -1,3 +1,4 @@
+pub mod library;
 pub mod settings;
 
 use crate::core::AppInfo;

@@ -1,4 +1,5 @@
 pub mod config;
+pub mod library;
 
 use serde::Serialize;
 

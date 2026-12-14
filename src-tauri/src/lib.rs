@@ -20,6 +20,10 @@ pub fn run() {
             commands::settings::reset_settings,
             commands::settings::check_ffmpeg_status,
             commands::settings::open_save_directory,
+            commands::library::list_captures,
+            commands::library::delete_capture,
+            commands::library::copy_capture_to_clipboard,
+            commands::library::reveal_capture,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Klipr application");
