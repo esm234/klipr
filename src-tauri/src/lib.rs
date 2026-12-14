@@ -55,6 +55,7 @@ pub fn run() {
             commands::library::copy_capture_to_clipboard,
             commands::library::reveal_capture,
             commands::capture::open_capture_overlay,
+            commands::capture::show_overlay_window,
             commands::capture::get_overlay_session,
             commands::capture::confirm_screenshot_capture,
             commands::capture::cancel_capture_overlay,

@@ -37,10 +37,16 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             MENU_NEW_CAPTURE => {
-                let _ = open_capture_overlay_inner(app, false);
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    let _ = open_capture_overlay_inner(&handle, false);
+                });
             }
             MENU_FULLSCREEN => {
-                let _ = capture_fullscreen_instant_inner(app);
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    let _ = capture_fullscreen_instant_inner(&handle);
+                });
             }
             MENU_OPEN_MAIN => {
                 show_main_window(app);

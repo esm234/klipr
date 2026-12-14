@@ -18,7 +18,10 @@ pub fn sync_global_shortcuts(app: &AppHandle, config: &KliprConfig) {
     if let Some(overlay_shortcut) = parse_shortcut(&config.shortcuts.capture_overlay) {
         let _ = manager.on_shortcut(overlay_shortcut, |app_handle, _shortcut, event| {
             if event.state == ShortcutState::Pressed {
-                let _ = open_capture_overlay_inner(app_handle, false);
+                let handle = app_handle.clone();
+                std::thread::spawn(move || {
+                    let _ = open_capture_overlay_inner(&handle, false);
+                });
             }
         });
     }
@@ -26,7 +29,10 @@ pub fn sync_global_shortcuts(app: &AppHandle, config: &KliprConfig) {
     if let Some(fullscreen_shortcut) = parse_shortcut(&config.shortcuts.capture_fullscreen) {
         let _ = manager.on_shortcut(fullscreen_shortcut, |app_handle, _shortcut, event| {
             if event.state == ShortcutState::Pressed {
-                let _ = capture_fullscreen_instant_inner(app_handle);
+                let handle = app_handle.clone();
+                std::thread::spawn(move || {
+                    let _ = capture_fullscreen_instant_inner(&handle);
+                });
             }
         });
     }

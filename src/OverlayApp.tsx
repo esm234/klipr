@@ -8,6 +8,7 @@ import {
   cancelCaptureOverlay,
   confirmScreenshotCapture,
   getOverlaySession,
+  showOverlayWindow,
   toAssetUrl,
 } from "@/lib/tauri";
 import type { NormalizedRegion, OverlaySessionInfo } from "@/types/capture";
@@ -32,9 +33,23 @@ export default function OverlayApp() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    const fallbackTimer = window.setTimeout(() => {
+      void showOverlayWindow();
+    }, 350);
+
     getOverlaySession()
-      .then(setSession)
-      .catch(() => setSession(null));
+      .then((loaded) => {
+        setSession(loaded);
+        if (!loaded) {
+          void showOverlayWindow();
+        }
+      })
+      .catch(() => {
+        setSession(null);
+        void showOverlayWindow();
+      });
+
+    return () => window.clearTimeout(fallbackTimer);
   }, []);
 
   const hasValidRegion =
@@ -179,6 +194,8 @@ export default function OverlayApp() {
           src={toAssetUrl(session.previewPath)}
           alt=""
           draggable={false}
+          onLoad={() => void showOverlayWindow()}
+          onError={() => void showOverlayWindow()}
           className="pointer-events-none fixed inset-0 h-full w-full object-fill"
         />
       ) : null}

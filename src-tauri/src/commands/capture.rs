@@ -76,20 +76,27 @@ pub fn open_capture_overlay_inner(app: &AppHandle, hide_main: bool) -> Result<()
         *restore_guard = hid_main;
     }
 
-    let window = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
+    let _window = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
         .title("Klipr Capture")
         .decorations(false)
-        .transparent(true)
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
         .fullscreen(true)
+        .visible(false)
         .focused(true)
         .build()
         .map_err(|e| format!("Failed to create capture overlay window: {e}"))?;
 
-    let _ = window.set_focus();
     Ok(())
+}
+
+#[tauri::command]
+pub fn show_overlay_window(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("overlay") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
 }
 
 pub fn capture_fullscreen_instant_inner(app: &AppHandle) -> Result<CaptureItem, String> {
@@ -150,8 +157,11 @@ fn cleanup_overlay_window(app: &AppHandle, restore_main: bool) {
 }
 
 #[tauri::command]
-pub fn open_capture_overlay(app: AppHandle, hide_main: Option<bool>) -> Result<(), String> {
-    open_capture_overlay_inner(&app, hide_main.unwrap_or(true))
+pub async fn open_capture_overlay(app: AppHandle, hide_main: Option<bool>) -> Result<(), String> {
+    let should_hide = hide_main.unwrap_or(true);
+    tauri::async_runtime::spawn_blocking(move || open_capture_overlay_inner(&app, should_hide))
+        .await
+        .map_err(|e| format!("Capture overlay task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -172,57 +182,67 @@ pub fn get_overlay_session(
 }
 
 #[tauri::command]
-pub fn confirm_screenshot_capture(
+pub async fn confirm_screenshot_capture(
     region: Option<NormalizedRegion>,
     app: AppHandle,
-    overlay_state: State<'_, OverlayState>,
-    settings_state: State<'_, SettingsState>,
 ) -> Result<CaptureItem, String> {
-    let captured_image = {
-        let guard = overlay_state
-            .session
-            .lock()
-            .map_err(|_| "Overlay session lock poisoned".to_string())?;
-        let session = guard
-            .as_ref()
-            .ok_or_else(|| "No active capture session".to_string())?;
-        match region {
-            Some(ref norm) => crop_normalized(&session.image, norm)?,
-            None => session.image.clone(),
+    tauri::async_runtime::spawn_blocking(move || {
+        let overlay_state = app.state::<OverlayState>();
+        let settings_state = app.state::<SettingsState>();
+
+        let captured_image = {
+            let guard = overlay_state
+                .session
+                .lock()
+                .map_err(|_| "Overlay session lock poisoned".to_string())?;
+            let session = guard
+                .as_ref()
+                .ok_or_else(|| "No active capture session".to_string())?;
+            match region {
+                Some(ref norm) => crop_normalized(&session.image, norm)?,
+                None => session.image.clone(),
+            }
+        };
+
+        let (config, save_dir) = {
+            let guard = settings_state
+                .config
+                .lock()
+                .map_err(|_| "Settings state lock poisoned".to_string())?;
+            let dir = guard.resolved_save_dir(&settings_state.default_save_dir);
+            (guard.clone(), dir)
+        };
+
+        let item = save_screenshot(&captured_image, &config, &save_dir)?;
+        let restore_main = config.app.open_library_after_capture;
+        cleanup_overlay_window(&app, restore_main);
+
+        if config.app.open_library_after_capture {
+            if let Some(main_win) = app.get_webview_window("main") {
+                let _ = main_win.unminimize();
+                let _ = main_win.show();
+                let _ = main_win.set_focus();
+            }
         }
-    };
 
-    let (config, save_dir) = {
-        let guard = settings_state
-            .config
-            .lock()
-            .map_err(|_| "Settings state lock poisoned".to_string())?;
-        let dir = guard.resolved_save_dir(&settings_state.default_save_dir);
-        (guard.clone(), dir)
-    };
-
-    let item = save_screenshot(&captured_image, &config, &save_dir)?;
-    let restore_main = config.app.open_library_after_capture;
-    cleanup_overlay_window(&app, restore_main);
-
-    if config.app.open_library_after_capture {
-        if let Some(main_win) = app.get_webview_window("main") {
-            let _ = main_win.unminimize();
-            let _ = main_win.show();
-            let _ = main_win.set_focus();
-        }
-    }
-
-    let _ = app.emit("captures-updated", &item);
-    Ok(item)
+        let _ = app.emit("captures-updated", &item);
+        Ok(item)
+    })
+    .await
+    .map_err(|e| format!("Screenshot save task failed: {e}"))?
 }
 
 #[tauri::command]
-pub fn cancel_capture_overlay(app: AppHandle) {
-    cleanup_overlay_window(&app, true);
+pub async fn cancel_capture_overlay(app: AppHandle) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        cleanup_overlay_window(&app, true);
+    })
+    .await;
 }
 
 #[tauri::command]
-pub fn capture_fullscreen_now(app: AppHandle) -> Result<CaptureItem, String> {
-    capture_fullscreen_instant_inner(&app)
+pub async fn capture_fullscreen_now(app: AppHandle) -> Result<CaptureItem, String> {
+    tauri::async_runtime::spawn_blocking(move || capture_fullscreen_instant_inner(&app))
+        .await
+        .map_err(|e| format!("Fullscreen capture task failed: {e}"))?
 }

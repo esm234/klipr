@@ -118,6 +118,11 @@ export async function openCaptureOverlay(hideMain = true): Promise<void> {
   await invoke("open_capture_overlay", { hideMain });
 }
 
+export async function showOverlayWindow(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("show_overlay_window");
+}
+
 export async function getOverlaySession(): Promise<OverlaySessionInfo | null> {
   if (!isTauriRuntime()) return null;
   return invoke<OverlaySessionInfo | null>("get_overlay_session");
