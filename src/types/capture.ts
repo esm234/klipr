@@ -22,7 +22,8 @@ export interface NormalizedRegion {
 }
 
 export interface OverlaySessionInfo {
-  previewPath: string;
+  sessionId: number;
+  previewUrl: string;
   screenWidth: number;
   screenHeight: number;
   monitorX: number;

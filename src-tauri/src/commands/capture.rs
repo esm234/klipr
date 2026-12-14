@@ -1,33 +1,60 @@
 use crate::commands::settings::SettingsState;
 use crate::core::capture::{
-    capture_primary_monitor, crop_normalized, save_screenshot, ActiveOverlaySession,
-    NormalizedRegion, OverlaySessionInfo,
+    build_preview_url, capture_primary_monitor, crop_normalized, encode_fast_bmp, save_screenshot,
+    ActiveOverlaySession, NormalizedRegion, OverlaySessionInfo,
 };
 use crate::core::library::CaptureItem;
-use image::ImageFormat;
-use std::fs;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
+use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
+static NEXT_SESSION_ID: AtomicU64 = AtomicU64::new(1);
+
+#[derive(Default)]
 pub struct OverlayState {
     pub session: Mutex<Option<ActiveOverlaySession>>,
     pub restore_main_on_cancel: Mutex<bool>,
 }
 
-impl Default for OverlayState {
-    fn default() -> Self {
-        Self {
-            session: Mutex::new(None),
-            restore_main_on_cancel: Mutex::new(false),
-        }
+fn build_overlay_window(app: &AppHandle) -> Result<(), String> {
+    if app.get_webview_window("overlay").is_some() {
+        return Ok(());
     }
+
+    WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
+        .title("Klipr Capture")
+        .decorations(false)
+        .shadow(false)
+        .background_color(Color(0, 0, 0, 0))
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .fullscreen(true)
+        .visible(false)
+        .focused(false)
+        .build()
+        .map_err(|e| format!("Failed to create capture overlay window: {e}"))?;
+
+    Ok(())
+}
+
+/// Pre-warms the hidden overlay WebView2 window once after startup so pressing
+/// Alt+S reveals the capture selector instantaneously without cold-booting WebView2.
+pub fn prewarm_overlay_window(app: AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(350));
+        let _ = build_overlay_window(&app);
+    });
 }
 
 pub fn open_capture_overlay_inner(app: &AppHandle, hide_main: bool) -> Result<(), String> {
     if let Some(existing) = app.get_webview_window("overlay") {
-        let _ = existing.set_focus();
-        return Ok(());
+        if existing.is_visible().unwrap_or(false) {
+            let _ = existing.set_focus();
+            return Ok(());
+        }
     }
 
     let mut hid_main = false;
@@ -36,7 +63,7 @@ pub fn open_capture_overlay_inner(app: &AppHandle, hide_main: bool) -> Result<()
             if main_win.is_visible().unwrap_or(false) {
                 let _ = main_win.hide();
                 hid_main = true;
-                std::thread::sleep(Duration::from_millis(160));
+                std::thread::sleep(Duration::from_millis(80));
             }
         }
     }
@@ -44,15 +71,16 @@ pub fn open_capture_overlay_inner(app: &AppHandle, hide_main: bool) -> Result<()
     let (image, monitor_x, monitor_y) = capture_primary_monitor()?;
     let screen_width = image.width();
     let screen_height = image.height();
-
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let preview_path = std::env::temp_dir().join(format!("klipr-overlay-{nanos}.png"));
-    image
-        .save_with_format(&preview_path, ImageFormat::Png)
-        .map_err(|e| format!("Failed to write overlay preview image: {e}"))?;
+    let preview_bmp = encode_fast_bmp(&image)?;
+    let session_id = NEXT_SESSION_ID.fetch_add(1, Ordering::Relaxed);
+    let session_info = OverlaySessionInfo {
+        session_id,
+        preview_url: build_preview_url(session_id),
+        screen_width,
+        screen_height,
+        monitor_x,
+        monitor_y,
+    };
 
     let overlay_state = app.state::<OverlayState>();
     {
@@ -60,12 +88,10 @@ pub fn open_capture_overlay_inner(app: &AppHandle, hide_main: bool) -> Result<()
             .session
             .lock()
             .map_err(|_| "Overlay session lock poisoned".to_string())?;
-        if let Some(old) = session_guard.take() {
-            let _ = fs::remove_file(old.preview_path);
-        }
         *session_guard = Some(ActiveOverlaySession {
+            session_id,
             image,
-            preview_path,
+            preview_bmp,
             monitor_x,
             monitor_y,
             screen_width,
@@ -76,27 +102,13 @@ pub fn open_capture_overlay_inner(app: &AppHandle, hide_main: bool) -> Result<()
         *restore_guard = hid_main;
     }
 
-    let _window = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
-        .title("Klipr Capture")
-        .decorations(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .fullscreen(true)
-        .visible(false)
-        .focused(true)
-        .build()
-        .map_err(|e| format!("Failed to create capture overlay window: {e}"))?;
-
-    Ok(())
-}
-
-#[tauri::command]
-pub fn show_overlay_window(app: AppHandle) {
-    if let Some(window) = app.get_webview_window("overlay") {
-        let _ = window.show();
-        let _ = window.set_focus();
+    let already_warm = app.get_webview_window("overlay").is_some();
+    if !already_warm {
+        build_overlay_window(app)?;
     }
+
+    let _ = app.emit_to("overlay", "overlay-session-ready", &session_info);
+    Ok(())
 }
 
 pub fn capture_fullscreen_instant_inner(app: &AppHandle) -> Result<CaptureItem, String> {
@@ -111,7 +123,7 @@ pub fn capture_fullscreen_instant_inner(app: &AppHandle) -> Result<CaptureItem, 
         (guard.clone(), dir)
     };
 
-    let item = save_screenshot(&image, &config, &save_dir)?;
+    let item = save_screenshot(image, &config, &save_dir)?;
     let _ = app.emit("captures-updated", &item);
 
     if config.app.open_library_after_capture {
@@ -125,16 +137,17 @@ pub fn capture_fullscreen_instant_inner(app: &AppHandle) -> Result<CaptureItem, 
     Ok(item)
 }
 
+/// Hides the pre-warmed overlay window (preserving WebView2 warm state) and drops
+/// the heavy frame buffers from memory immediately.
 pub fn cleanup_overlay_window(app: &AppHandle, restore_main: bool) {
     if let Some(overlay_win) = app.get_webview_window("overlay") {
-        let _ = overlay_win.close();
+        let _ = overlay_win.hide();
     }
+    let _ = app.emit_to("overlay", "overlay-cleared", ());
 
     let overlay_state = app.state::<OverlayState>();
     if let Ok(mut guard) = overlay_state.session.lock() {
-        if let Some(session) = guard.take() {
-            let _ = fs::remove_file(session.preview_path);
-        }
+        guard.take();
     }
 
     let should_restore = overlay_state
@@ -165,6 +178,14 @@ pub async fn open_capture_overlay(app: AppHandle, hide_main: Option<bool>) -> Re
 }
 
 #[tauri::command]
+pub fn show_overlay_window(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("overlay") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+#[tauri::command]
 pub fn get_overlay_session(
     state: State<'_, OverlayState>,
 ) -> Result<Option<OverlaySessionInfo>, String> {
@@ -173,7 +194,8 @@ pub fn get_overlay_session(
         .lock()
         .map_err(|_| "Overlay session lock poisoned".to_string())?;
     Ok(guard.as_ref().map(|s| OverlaySessionInfo {
-        preview_path: s.preview_path.to_string_lossy().to_string(),
+        session_id: s.session_id,
+        preview_url: build_preview_url(s.session_id),
         screen_width: s.screen_width,
         screen_height: s.screen_height,
         monitor_x: s.monitor_x,
@@ -190,18 +212,17 @@ pub async fn confirm_screenshot_capture(
         let overlay_state = app.state::<OverlayState>();
         let settings_state = app.state::<SettingsState>();
 
-        let captured_image = {
-            let guard = overlay_state
+        // Take ownership of the captured image and hide the overlay immediately
+        // for instant visual feedback while PNG encoding & clipboard copy finish.
+        let session_image = {
+            let mut guard = overlay_state
                 .session
                 .lock()
                 .map_err(|_| "Overlay session lock poisoned".to_string())?;
-            let session = guard
-                .as_ref()
-                .ok_or_else(|| "No active capture session".to_string())?;
-            match region {
-                Some(ref norm) => crop_normalized(&session.image, norm)?,
-                None => session.image.clone(),
-            }
+            guard
+                .take()
+                .ok_or_else(|| "No active capture session".to_string())?
+                .image
         };
 
         let (config, save_dir) = {
@@ -213,9 +234,14 @@ pub async fn confirm_screenshot_capture(
             (guard.clone(), dir)
         };
 
-        let item = save_screenshot(&captured_image, &config, &save_dir)?;
-        let restore_main = config.app.open_library_after_capture;
-        cleanup_overlay_window(&app, restore_main);
+        cleanup_overlay_window(&app, config.app.open_library_after_capture);
+
+        let final_image = match region {
+            Some(ref norm) => crop_normalized(&session_image, norm)?,
+            None => session_image,
+        };
+
+        let item = save_screenshot(final_image, &config, &save_dir)?;
 
         if config.app.open_library_after_capture {
             if let Some(main_win) = app.get_webview_window("main") {

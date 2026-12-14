@@ -3,9 +3,10 @@ mod core;
 mod shortcuts;
 mod tray;
 
-use commands::capture::OverlayState;
-use commands::recorder::RecorderState;
+use commands::capture::{prewarm_overlay_window, OverlayState};
+use commands::recorder::{stop_recording_if_active, RecorderState};
 use commands::settings::SettingsState;
+use tauri::http::{header, Response, StatusCode};
 use tauri::{Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -16,6 +17,29 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(OverlayState::default())
         .manage(RecorderState::default())
+        .register_uri_scheme_protocol("klipr-frame", |ctx, _request| {
+            let app = ctx.app_handle();
+            let overlay_state = app.state::<OverlayState>();
+            let maybe_bytes = overlay_state
+                .session
+                .lock()
+                .ok()
+                .and_then(|g| g.as_ref().map(|s| s.preview_bmp.clone()));
+
+            match maybe_bytes {
+                Some(bytes) => Response::builder()
+                    .status(StatusCode::OK)
+                    .header(header::CONTENT_TYPE, "image/bmp")
+                    .header(header::CACHE_CONTROL, "no-store")
+                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                    .body(bytes)
+                    .unwrap_or_else(|_| Response::new(Vec::new())),
+                None => Response::builder()
+                    .status(StatusCode::NOT_FOUND)
+                    .body(Vec::new())
+                    .unwrap_or_else(|_| Response::new(Vec::new())),
+            }
+        })
         .setup(|app| {
             let settings_state = commands::settings::init_settings_state(app.handle())?;
             let initial_config = settings_state
@@ -27,6 +51,7 @@ pub fn run() {
 
             tray::setup_tray(app.handle())?;
             shortcuts::sync_global_shortcuts(app.handle(), &initial_config);
+            prewarm_overlay_window(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -41,6 +66,12 @@ pub fn run() {
                     if minimize_to_tray {
                         api.prevent_close();
                         let _ = window.hide();
+                    } else {
+                        let handle = window.app_handle().clone();
+                        std::thread::spawn(move || {
+                            stop_recording_if_active(&handle);
+                            handle.exit(0);
+                        });
                     }
                 }
             }
