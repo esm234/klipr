@@ -134,9 +134,12 @@ export async function copyEditedImage(pngBytes: Uint8Array): Promise<void> {
   });
 }
 
-export async function openCaptureOverlay(hideMain = true): Promise<void> {
+export async function openCaptureOverlay(
+  hideMain = true,
+  initialMode: "screenshot" | "video" = "screenshot"
+): Promise<void> {
   if (!isTauriRuntime()) return;
-  await invoke("open_capture_overlay", { hideMain });
+  await invoke("open_capture_overlay", { hideMain, initialMode });
 }
 
 export async function showOverlayWindow(): Promise<void> {
@@ -183,4 +186,19 @@ export async function getRecordingStatus(): Promise<RecordingStatus> {
     return { isRecording: false, elapsedMs: 0, outputPath: null };
   }
   return invoke<RecordingStatus>("get_recording_status");
+}
+
+export async function getPreviewCapture(): Promise<CaptureItem | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<CaptureItem | null>("get_preview_capture");
+}
+
+export async function closePreviewWindow(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("close_preview_window");
+}
+
+export async function openMainWindow(section?: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("open_main_window", { section: section ?? null });
 }

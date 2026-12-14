@@ -61,6 +61,7 @@ export default function OverlayApp() {
       setIsDragging(false);
       setSelection(null);
       setAreaMode("region");
+      setCaptureType(next.initialMode === "video" ? "video" : "screenshot");
       setBusy(false);
       setNotice(null);
       setSession(next);

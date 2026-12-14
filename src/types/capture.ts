@@ -24,6 +24,7 @@ export interface NormalizedRegion {
 export interface OverlaySessionInfo {
   sessionId: number;
   previewUrl: string;
+  initialMode: "screenshot" | "video";
   screenWidth: number;
   screenHeight: number;
   monitorX: number;

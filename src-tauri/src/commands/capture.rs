@@ -1,4 +1,7 @@
 use crate::commands::settings::SettingsState;
+use crate::commands::windows::{
+    build_or_show_quick_dock, hide_preview_window, hide_quick_dock, open_post_capture_preview,
+};
 use crate::core::capture::{
     build_preview_url, capture_primary_monitor, crop_normalized, encode_fast_bmp, save_screenshot,
     ActiveOverlaySession, NormalizedRegion, OverlaySessionInfo,
@@ -16,6 +19,12 @@ static NEXT_SESSION_ID: AtomicU64 = AtomicU64::new(1);
 pub struct OverlayState {
     pub session: Mutex<Option<ActiveOverlaySession>>,
     pub restore_main_on_cancel: Mutex<bool>,
+}
+
+fn should_show_quick_dock(app: &AppHandle) -> bool {
+    app.try_state::<SettingsState>()
+        .and_then(|s| s.config.lock().ok().map(|c| c.app.show_quick_dock))
+        .unwrap_or(true)
 }
 
 fn build_overlay_window(app: &AppHandle) -> Result<(), String> {
@@ -49,7 +58,42 @@ pub fn prewarm_overlay_window(app: AppHandle) {
     });
 }
 
-pub fn open_capture_overlay_inner(app: &AppHandle, hide_main: bool) -> Result<(), String> {
+fn hide_floating_chrome_for_capture(app: &AppHandle, hide_main: bool) -> (bool, bool) {
+    let mut hid_any = false;
+    let mut hid_main = false;
+
+    if hide_main {
+        if let Some(main_win) = app.get_webview_window("main") {
+            if main_win.is_visible().unwrap_or(false) {
+                let _ = main_win.hide();
+                hid_main = true;
+                hid_any = true;
+            }
+        }
+    }
+
+    if let Some(dock_win) = app.get_webview_window("dock") {
+        if dock_win.is_visible().unwrap_or(false) {
+            hide_quick_dock(app);
+            hid_any = true;
+        }
+    }
+
+    if let Some(preview_win) = app.get_webview_window("preview") {
+        if preview_win.is_visible().unwrap_or(false) {
+            hide_preview_window(app);
+            hid_any = true;
+        }
+    }
+
+    (hid_main, hid_any)
+}
+
+pub fn open_capture_overlay_inner(
+    app: &AppHandle,
+    hide_main: bool,
+    initial_mode: &str,
+) -> Result<(), String> {
     if let Some(existing) = app.get_webview_window("overlay") {
         if existing.is_visible().unwrap_or(false) {
             let _ = existing.set_focus();
@@ -57,15 +101,9 @@ pub fn open_capture_overlay_inner(app: &AppHandle, hide_main: bool) -> Result<()
         }
     }
 
-    let mut hid_main = false;
-    if hide_main {
-        if let Some(main_win) = app.get_webview_window("main") {
-            if main_win.is_visible().unwrap_or(false) {
-                let _ = main_win.hide();
-                hid_main = true;
-                std::thread::sleep(Duration::from_millis(80));
-            }
-        }
+    let (hid_main, hid_any) = hide_floating_chrome_for_capture(app, hide_main);
+    if hid_any {
+        std::thread::sleep(Duration::from_millis(70));
     }
 
     let (image, monitor_x, monitor_y) = capture_primary_monitor()?;
@@ -73,9 +111,16 @@ pub fn open_capture_overlay_inner(app: &AppHandle, hide_main: bool) -> Result<()
     let screen_height = image.height();
     let preview_bmp = encode_fast_bmp(&image)?;
     let session_id = NEXT_SESSION_ID.fetch_add(1, Ordering::Relaxed);
+    let mode_str = if initial_mode == "video" {
+        "video".to_string()
+    } else {
+        "screenshot".to_string()
+    };
+
     let session_info = OverlaySessionInfo {
         session_id,
         preview_url: build_preview_url(session_id),
+        initial_mode: mode_str.clone(),
         screen_width,
         screen_height,
         monitor_x,
@@ -90,6 +135,7 @@ pub fn open_capture_overlay_inner(app: &AppHandle, hide_main: bool) -> Result<()
             .map_err(|_| "Overlay session lock poisoned".to_string())?;
         *session_guard = Some(ActiveOverlaySession {
             session_id,
+            initial_mode: mode_str,
             image,
             preview_bmp,
             monitor_x,
@@ -112,7 +158,17 @@ pub fn open_capture_overlay_inner(app: &AppHandle, hide_main: bool) -> Result<()
 }
 
 pub fn capture_fullscreen_instant_inner(app: &AppHandle) -> Result<CaptureItem, String> {
+    let (_, hid_any) = hide_floating_chrome_for_capture(app, false);
+    if hid_any {
+        std::thread::sleep(Duration::from_millis(60));
+    }
+
     let (image, _, _) = capture_primary_monitor()?;
+
+    if should_show_quick_dock(app) {
+        let _ = build_or_show_quick_dock(app);
+    }
+
     let settings_state = app.state::<SettingsState>();
     let (config, save_dir) = {
         let guard = settings_state
@@ -126,7 +182,9 @@ pub fn capture_fullscreen_instant_inner(app: &AppHandle) -> Result<CaptureItem, 
     let item = save_screenshot(image, &config, &save_dir)?;
     let _ = app.emit("captures-updated", &item);
 
-    if config.app.open_library_after_capture {
+    if config.capture.show_preview_after_capture {
+        let _ = open_post_capture_preview(app, &item);
+    } else if config.app.open_library_after_capture {
         if let Some(main_win) = app.get_webview_window("main") {
             let _ = main_win.unminimize();
             let _ = main_win.show();
@@ -150,6 +208,10 @@ pub fn cleanup_overlay_window(app: &AppHandle, restore_main: bool) {
         guard.take();
     }
 
+    if should_show_quick_dock(app) {
+        let _ = build_or_show_quick_dock(app);
+    }
+
     let should_restore = overlay_state
         .restore_main_on_cancel
         .lock()
@@ -170,11 +232,18 @@ pub fn cleanup_overlay_window(app: &AppHandle, restore_main: bool) {
 }
 
 #[tauri::command]
-pub async fn open_capture_overlay(app: AppHandle, hide_main: Option<bool>) -> Result<(), String> {
+pub async fn open_capture_overlay(
+    app: AppHandle,
+    hide_main: Option<bool>,
+    initial_mode: Option<String>,
+) -> Result<(), String> {
     let should_hide = hide_main.unwrap_or(true);
-    tauri::async_runtime::spawn_blocking(move || open_capture_overlay_inner(&app, should_hide))
-        .await
-        .map_err(|e| format!("Capture overlay task failed: {e}"))?
+    let mode = initial_mode.unwrap_or_else(|| "screenshot".to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        open_capture_overlay_inner(&app, should_hide, &mode)
+    })
+    .await
+    .map_err(|e| format!("Capture overlay task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -196,6 +265,7 @@ pub fn get_overlay_session(
     Ok(guard.as_ref().map(|s| OverlaySessionInfo {
         session_id: s.session_id,
         preview_url: build_preview_url(s.session_id),
+        initial_mode: s.initial_mode.clone(),
         screen_width: s.screen_width,
         screen_height: s.screen_height,
         monitor_x: s.monitor_x,
@@ -212,8 +282,6 @@ pub async fn confirm_screenshot_capture(
         let overlay_state = app.state::<OverlayState>();
         let settings_state = app.state::<SettingsState>();
 
-        // Take ownership of the captured image and hide the overlay immediately
-        // for instant visual feedback while PNG encoding & clipboard copy finish.
         let session_image = {
             let mut guard = overlay_state
                 .session
@@ -234,7 +302,10 @@ pub async fn confirm_screenshot_capture(
             (guard.clone(), dir)
         };
 
-        cleanup_overlay_window(&app, config.app.open_library_after_capture);
+        cleanup_overlay_window(
+            &app,
+            config.app.open_library_after_capture && !config.capture.show_preview_after_capture,
+        );
 
         let final_image = match region {
             Some(ref norm) => crop_normalized(&session_image, norm)?,
@@ -242,8 +313,11 @@ pub async fn confirm_screenshot_capture(
         };
 
         let item = save_screenshot(final_image, &config, &save_dir)?;
+        let _ = app.emit("captures-updated", &item);
 
-        if config.app.open_library_after_capture {
+        if config.capture.show_preview_after_capture {
+            let _ = open_post_capture_preview(&app, &item);
+        } else if config.app.open_library_after_capture {
             if let Some(main_win) = app.get_webview_window("main") {
                 let _ = main_win.unminimize();
                 let _ = main_win.show();
@@ -251,7 +325,6 @@ pub async fn confirm_screenshot_capture(
             }
         }
 
-        let _ = app.emit("captures-updated", &item);
         Ok(item)
     })
     .await

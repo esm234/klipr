@@ -21,7 +21,7 @@ pub fn sync_global_shortcuts(app: &AppHandle, config: &KliprConfig) {
             if event.state == ShortcutState::Pressed {
                 let handle = app_handle.clone();
                 std::thread::spawn(move || {
-                    let _ = open_capture_overlay_inner(&handle, false);
+                    let _ = open_capture_overlay_inner(&handle, false, "screenshot");
                 });
             }
         });

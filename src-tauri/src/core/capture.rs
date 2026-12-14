@@ -23,6 +23,7 @@ pub struct NormalizedRegion {
 pub struct OverlaySessionInfo {
     pub session_id: u64,
     pub preview_url: String,
+    pub initial_mode: String,
     pub screen_width: u32,
     pub screen_height: u32,
     pub monitor_x: i32,
@@ -31,6 +32,7 @@ pub struct OverlaySessionInfo {
 
 pub struct ActiveOverlaySession {
     pub session_id: u64,
+    pub initial_mode: String,
     pub image: RgbaImage,
     pub preview_bmp: Vec<u8>,
     pub monitor_x: i32,

@@ -76,6 +76,22 @@ export function ShortcutsView({ settings, onPatch }: ShortcutsViewProps) {
 
       <SettingsCard title="After capture">
         <SettingsRow
+          title="Show quick preview & annotate window"
+          description="Pop up an instant preview with annotation, copy, save, and delete tools right after capturing."
+        >
+          <ToggleSwitch
+            ariaLabel="Show quick preview after capture"
+            checked={settings.capture.showPreviewAfterCapture}
+            onChange={(checked) =>
+              onPatch((prev) => ({
+                ...prev,
+                capture: { ...prev.capture, showPreviewAfterCapture: checked },
+              }))
+            }
+          />
+        </SettingsRow>
+
+        <SettingsRow
           title="Copy screenshot to clipboard"
           description="Automatically place every captured screenshot on the system clipboard."
         >
