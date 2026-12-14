@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { CaptureCard } from "@/components/library/CaptureCard";
 import { MediaPreviewModal } from "@/components/library/MediaPreviewModal";
 import { KbdBadge } from "@/components/ui/KbdBadge";
-import { openSaveDirectory } from "@/lib/tauri";
+import { openCaptureOverlay, openSaveDirectory } from "@/lib/tauri";
 import type { CaptureItem, LibraryFilter } from "@/types/capture";
 
 interface LibraryViewProps {
@@ -108,6 +108,14 @@ export function LibraryView({
             >
               <Icon name="folder-open" size={14} />
               Open folder
+            </button>
+            <button
+              type="button"
+              onClick={() => void openCaptureOverlay(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-accent px-3 text-[12.5px] font-semibold text-white transition hover:bg-accent-hover"
+            >
+              <Icon name="camera" size={14} />
+              New capture
             </button>
           </div>
         }

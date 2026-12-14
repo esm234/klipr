@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   copyCaptureToClipboard,
@@ -27,6 +28,29 @@ export function useCaptures(saveDirectory: string) {
   useEffect(() => {
     void refresh();
   }, [refresh, saveDirectory]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
+      return;
+    }
+
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+
+    listen("captures-updated", () => {
+      if (!disposed) void refresh();
+    })
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+
+    return () => {
+      disposed = true;
+      if (unlisten) unlisten();
+    };
+  }, [refresh]);
 
   const remove = useCallback(async (path: string) => {
     setError(null);
