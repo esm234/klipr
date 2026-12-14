@@ -98,6 +98,25 @@ function drawRect(
   ctx.restore();
 }
 
+function drawCropOverlay(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillRect(0, 0, ctx.canvas.width, y);
+  ctx.fillRect(0, y + h, ctx.canvas.width, ctx.canvas.height - (y + h));
+  ctx.fillRect(0, y, x, h);
+  ctx.fillRect(x + w, y, ctx.canvas.width - (x + w), h);
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h);
+  ctx.restore();
+}
+
 function applyPixelate(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -164,11 +183,13 @@ export function ImageEditorModal({
   onClose,
   onSaved,
 }: ImageEditorModalProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const historyRef = useRef<ImageData[]>([]);
   const historyIdxRef = useRef<number>(-1);
-  const snapshotRef = useRef<ImageData | null>(null);
   const startPointRef = useRef<Point | null>(null);
+  const latestPointRef = useRef<Point | null>(null);
+  const rafIdRef = useRef<number | null>(null);
 
   const [tool, setTool] = useState<EditorTool>("arrow");
   const [color, setColor] = useState<string>("#EF4444");
@@ -184,6 +205,26 @@ export function ImageEditorModal({
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const clearPreviewLayer = useCallback(() => {
+    const preview = previewCanvasRef.current;
+    if (!preview) return;
+    const ctx = preview.getContext("2d");
+    ctx?.clearRect(0, 0, preview.width, preview.height);
+  }, []);
+
+  const syncCanvasDimensions = useCallback((width: number, height: number) => {
+    const base = baseCanvasRef.current;
+    const preview = previewCanvasRef.current;
+    if (base) {
+      base.width = width;
+      base.height = height;
+    }
+    if (preview) {
+      preview.width = width;
+      preview.height = height;
+    }
+  }, []);
+
   const pushSnapshot = useCallback((ctx: CanvasRenderingContext2D) => {
     const snap = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
     const next = historyRef.current.slice(0, historyIdxRef.current + 1);
@@ -196,20 +237,23 @@ export function ImageEditorModal({
     setHistoryMeta({ idx: historyIdxRef.current, len: next.length });
   }, []);
 
-  const restoreHistoryAt = useCallback((targetIdx: number) => {
-    const canvas = canvasRef.current;
-    const snap = historyRef.current[targetIdx];
-    if (!canvas || !snap) return;
-    canvas.width = snap.width;
-    canvas.height = snap.height;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return;
-    ctx.putImageData(snap, 0, 0);
-    historyIdxRef.current = targetIdx;
-    setHistoryMeta({ idx: targetIdx, len: historyRef.current.length });
-    setCropRect(null);
-    setTextDraft(null);
-  }, []);
+  const restoreHistoryAt = useCallback(
+    (targetIdx: number) => {
+      const base = baseCanvasRef.current;
+      const snap = historyRef.current[targetIdx];
+      if (!base || !snap) return;
+      syncCanvasDimensions(snap.width, snap.height);
+      const ctx = base.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.putImageData(snap, 0, 0);
+      clearPreviewLayer();
+      historyIdxRef.current = targetIdx;
+      setHistoryMeta({ idx: targetIdx, len: historyRef.current.length });
+      setCropRect(null);
+      setTextDraft(null);
+    },
+    [clearPreviewLayer, syncCanvasDimensions]
+  );
 
   const handleUndo = useCallback(() => {
     if (historyIdxRef.current > 0) {
@@ -235,20 +279,20 @@ export function ImageEditorModal({
           bitmap.close();
           return;
         }
-        const canvas = canvasRef.current;
-        if (!canvas) {
+        const base = baseCanvasRef.current;
+        if (!base) {
           bitmap.close();
           return;
         }
-        canvas.width = bitmap.width;
-        canvas.height = bitmap.height;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        syncCanvasDimensions(bitmap.width, bitmap.height);
+        const ctx = base.getContext("2d", { willReadFrequently: true });
         if (!ctx) {
           bitmap.close();
           return;
         }
         ctx.drawImage(bitmap, 0, 0);
         bitmap.close();
+        clearPreviewLayer();
         historyRef.current = [];
         historyIdxRef.current = -1;
         pushSnapshot(ctx);
@@ -261,30 +305,56 @@ export function ImageEditorModal({
 
     return () => {
       cancelled = true;
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+      }
     };
-  }, [item.createdAtMs, item.path, pushSnapshot]);
+  }, [
+    clearPreviewLayer,
+    item.createdAtMs,
+    item.path,
+    pushSnapshot,
+    syncCanvasDimensions,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (textDraft) return;
       if (event.key === "Escape") {
-        if (cropRect) setCropRect(null);
-        else onClose();
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        if (cropRect) {
+          clearPreviewLayer();
+          setCropRect(null);
+        } else {
+          onClose();
+        }
+      } else if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "z"
+      ) {
         event.preventDefault();
         if (event.shiftKey) handleRedo();
         else handleUndo();
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
+      } else if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "y"
+      ) {
         event.preventDefault();
         handleRedo();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cropRect, handleRedo, handleUndo, onClose, textDraft]);
+  }, [
+    clearPreviewLayer,
+    cropRect,
+    handleRedo,
+    handleUndo,
+    onClose,
+    textDraft,
+  ]);
 
   const getCanvasPoint = (event: React.MouseEvent<HTMLCanvasElement>): Point => {
-    const canvas = canvasRef.current!;
+    const canvas = baseCanvasRef.current!;
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
@@ -296,14 +366,14 @@ export function ImageEditorModal({
 
   const handleMouseDown = (event: React.MouseEvent<HTMLCanvasElement>) => {
     if (event.button !== 0) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
-    if (!canvas || !ctx) return;
+    const base = baseCanvasRef.current;
+    const baseCtx = base?.getContext("2d", { willReadFrequently: true });
+    if (!base || !baseCtx) return;
 
     const pt = getCanvasPoint(event);
 
     if (tool === "text") {
-      const rect = canvas.getBoundingClientRect();
+      const rect = base.getBoundingClientRect();
       setTextDraft({
         canvasPoint: pt,
         cssPoint: {
@@ -316,149 +386,164 @@ export function ImageEditorModal({
     }
 
     startPointRef.current = pt;
-    snapshotRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    latestPointRef.current = pt;
+    clearPreviewLayer();
 
     if (tool === "pen") {
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = strokeWidth;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(pt.x, pt.y);
-      ctx.restore();
+      baseCtx.save();
+      baseCtx.strokeStyle = color;
+      baseCtx.lineWidth = strokeWidth;
+      baseCtx.lineCap = "round";
+      baseCtx.lineJoin = "round";
+      baseCtx.beginPath();
+      baseCtx.moveTo(pt.x, pt.y);
+      baseCtx.restore();
     } else if (tool === "crop") {
-      setCropRect({ x: pt.x, y: pt.y, w: 0, h: 0 });
+      setCropRect(null);
     }
   };
 
   const handleMouseMove = (event: React.MouseEvent<HTMLCanvasElement>) => {
     if (!startPointRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
-    if (!canvas || !ctx) return;
-
     const pt = getCanvasPoint(event);
-    const origin = startPointRef.current;
 
     if (tool === "pen") {
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = strokeWidth;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(origin.x, origin.y);
-      ctx.lineTo(pt.x, pt.y);
-      ctx.stroke();
-      ctx.restore();
+      const baseCtx = baseCanvasRef.current?.getContext("2d", {
+        willReadFrequently: true,
+      });
+      if (!baseCtx) return;
+      const prev = startPointRef.current;
+      baseCtx.save();
+      baseCtx.strokeStyle = color;
+      baseCtx.lineWidth = strokeWidth;
+      baseCtx.lineCap = "round";
+      baseCtx.lineJoin = "round";
+      baseCtx.beginPath();
+      baseCtx.moveTo(prev.x, prev.y);
+      baseCtx.lineTo(pt.x, pt.y);
+      baseCtx.stroke();
+      baseCtx.restore();
       startPointRef.current = pt;
       return;
     }
 
-    if (snapshotRef.current) {
-      ctx.putImageData(snapshotRef.current, 0, 0);
-    }
+    latestPointRef.current = pt;
+    if (rafIdRef.current !== null) return;
 
-    if (tool === "arrow") {
-      drawArrow(ctx, origin, pt, color, strokeWidth);
-    } else if (tool === "rect") {
-      drawRect(ctx, origin, pt, color, strokeWidth);
-    } else if (tool === "blur") {
-      const x = Math.min(origin.x, pt.x);
-      const y = Math.min(origin.y, pt.y);
-      const w = Math.abs(pt.x - origin.x);
-      const h = Math.abs(pt.y - origin.y);
-      applyPixelate(ctx, x, y, w, h, 14);
-      ctx.save();
-      ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = "rgba(255,255,255,0.85)";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(x, y, w, h);
-      ctx.restore();
-    } else if (tool === "crop") {
-      const x = Math.min(origin.x, pt.x);
-      const y = Math.min(origin.y, pt.y);
-      const w = Math.abs(pt.x - origin.x);
-      const h = Math.abs(pt.y - origin.y);
-      setCropRect({ x, y, w, h });
-      ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.45)";
-      ctx.fillRect(0, 0, canvas.width, y);
-      ctx.fillRect(0, y + h, canvas.width, canvas.height - (y + h));
-      ctx.fillRect(0, y, x, h);
-      ctx.fillRect(x + w, y, canvas.width - (x + w), h);
-      ctx.strokeStyle = "#FFFFFF";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, w, h);
-      ctx.restore();
-    }
+    rafIdRef.current = window.requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      const origin = startPointRef.current;
+      const current = latestPointRef.current;
+      const preview = previewCanvasRef.current;
+      const previewCtx = preview?.getContext("2d");
+      if (!origin || !current || !preview || !previewCtx) return;
+
+      previewCtx.clearRect(0, 0, preview.width, preview.height);
+
+      if (tool === "arrow") {
+        drawArrow(previewCtx, origin, current, color, strokeWidth);
+      } else if (tool === "rect") {
+        drawRect(previewCtx, origin, current, color, strokeWidth);
+      } else if (tool === "blur") {
+        const x = Math.min(origin.x, current.x);
+        const y = Math.min(origin.y, current.y);
+        const w = Math.abs(current.x - origin.x);
+        const h = Math.abs(current.y - origin.y);
+        previewCtx.save();
+        previewCtx.fillStyle = "rgba(88, 101, 242, 0.16)";
+        previewCtx.fillRect(x, y, w, h);
+        previewCtx.setLineDash([6, 4]);
+        previewCtx.strokeStyle = "rgba(255,255,255,0.9)";
+        previewCtx.lineWidth = 1.5;
+        previewCtx.strokeRect(x, y, w, h);
+        previewCtx.restore();
+      } else if (tool === "crop") {
+        const x = Math.min(origin.x, current.x);
+        const y = Math.min(origin.y, current.y);
+        const w = Math.abs(current.x - origin.x);
+        const h = Math.abs(current.y - origin.y);
+        drawCropOverlay(previewCtx, x, y, w, h);
+      }
+    });
   };
 
   const handleMouseUp = (event: React.MouseEvent<HTMLCanvasElement>) => {
     if (!startPointRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+
+    const base = baseCanvasRef.current;
+    const baseCtx = base?.getContext("2d", { willReadFrequently: true });
     const origin = startPointRef.current;
     const pt = getCanvasPoint(event);
     startPointRef.current = null;
+    latestPointRef.current = null;
 
-    if (!canvas || !ctx) return;
+    if (!base || !baseCtx) return;
 
-    if (tool === "blur" && snapshotRef.current) {
-      ctx.putImageData(snapshotRef.current, 0, 0);
+    if (tool === "crop") {
       const x = Math.min(origin.x, pt.x);
       const y = Math.min(origin.y, pt.y);
       const w = Math.abs(pt.x - origin.x);
       const h = Math.abs(pt.y - origin.y);
-      if (w >= 4 && h >= 4) {
-        applyPixelate(ctx, x, y, w, h, 14);
-        pushSnapshot(ctx);
-      }
-      snapshotRef.current = null;
-      return;
-    }
-
-    if (tool === "crop") {
-      if (cropRect && (cropRect.w < 12 || cropRect.h < 12)) {
-        if (snapshotRef.current) ctx.putImageData(snapshotRef.current, 0, 0);
+      if (w >= 12 && h >= 12) {
+        const previewCtx = previewCanvasRef.current?.getContext("2d");
+        if (previewCtx) {
+          previewCtx.clearRect(0, 0, base.width, base.height);
+          drawCropOverlay(previewCtx, x, y, w, h);
+        }
+        setCropRect({ x, y, w, h });
+      } else {
+        clearPreviewLayer();
         setCropRect(null);
       }
       return;
     }
 
-    snapshotRef.current = null;
-    pushSnapshot(ctx);
+    clearPreviewLayer();
+
+    if (tool === "arrow") {
+      drawArrow(baseCtx, origin, pt, color, strokeWidth);
+    } else if (tool === "rect") {
+      drawRect(baseCtx, origin, pt, color, strokeWidth);
+    } else if (tool === "blur") {
+      const x = Math.min(origin.x, pt.x);
+      const y = Math.min(origin.y, pt.y);
+      const w = Math.abs(pt.x - origin.x);
+      const h = Math.abs(pt.y - origin.y);
+      if (w >= 4 && h >= 4) {
+        applyPixelate(baseCtx, x, y, w, h, 14);
+      } else {
+        return;
+      }
+    }
+
+    pushSnapshot(baseCtx);
   };
 
   const applyCrop = () => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
-    if (!canvas || !ctx || !cropRect || !snapshotRef.current) return;
+    const base = baseCanvasRef.current;
+    const baseCtx = base?.getContext("2d", { willReadFrequently: true });
+    if (!base || !baseCtx || !cropRect) return;
 
-    ctx.putImageData(snapshotRef.current, 0, 0);
     const sx = Math.max(0, Math.floor(cropRect.x));
     const sy = Math.max(0, Math.floor(cropRect.y));
-    const sw = Math.min(canvas.width - sx, Math.floor(cropRect.w));
-    const sh = Math.min(canvas.height - sy, Math.floor(cropRect.h));
+    const sw = Math.min(base.width - sx, Math.floor(cropRect.w));
+    const sh = Math.min(base.height - sy, Math.floor(cropRect.h));
     if (sw < 8 || sh < 8) return;
 
-    const croppedData = ctx.getImageData(sx, sy, sw, sh);
-    canvas.width = sw;
-    canvas.height = sh;
-    ctx.putImageData(croppedData, 0, 0);
-    snapshotRef.current = null;
+    const croppedData = baseCtx.getImageData(sx, sy, sw, sh);
+    syncCanvasDimensions(sw, sh);
+    baseCtx.putImageData(croppedData, 0, 0);
+    clearPreviewLayer();
     setCropRect(null);
-    pushSnapshot(ctx);
+    pushSnapshot(baseCtx);
   };
 
   const cancelCrop = () => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
-    if (canvas && ctx && snapshotRef.current) {
-      ctx.putImageData(snapshotRef.current, 0, 0);
-    }
-    snapshotRef.current = null;
+    clearPreviewLayer();
     setCropRect(null);
   };
 
@@ -469,9 +554,9 @@ export function ImageEditorModal({
       setTextDraft(null);
       return;
     }
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
-    if (!canvas || !ctx) return;
+    const base = baseCanvasRef.current;
+    const ctx = base?.getContext("2d", { willReadFrequently: true });
+    if (!base || !ctx) return;
 
     const fontSize = Math.max(18, strokeWidth * 6);
     ctx.save();
@@ -490,15 +575,11 @@ export function ImageEditorModal({
   };
 
   const exportPngBytes = async (): Promise<Uint8Array> => {
-    const canvas = canvasRef.current;
-    if (!canvas) throw new Error("Canvas is not ready");
-    if (cropRect && snapshotRef.current) {
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      ctx?.putImageData(snapshotRef.current, 0, 0);
-    }
+    const base = baseCanvasRef.current;
+    if (!base) throw new Error("Canvas is not ready");
 
     const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
+      base.toBlob(
         (b) => (b ? resolve(b) : reject(new Error("Failed to encode image"))),
         "image/png"
       );
@@ -700,11 +781,15 @@ export function ImageEditorModal({
       <div className="relative flex flex-1 items-center justify-center overflow-auto p-6">
         <div className="relative inline-block">
           <canvas
-            ref={canvasRef}
+            ref={baseCanvasRef}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
-            className="max-h-[calc(100vh-140px)] max-w-[calc(100vw-64px)] cursor-crosshair rounded-[8px] shadow-2xl"
+            className="block max-h-[calc(100vh-140px)] max-w-[calc(100vw-64px)] cursor-crosshair rounded-[8px] shadow-2xl"
+          />
+          <canvas
+            ref={previewCanvasRef}
+            className="pointer-events-none absolute inset-0 h-full w-full rounded-[8px]"
           />
 
           {textDraft ? (

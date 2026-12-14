@@ -1,10 +1,50 @@
 use arboard::{Clipboard, ImageData};
 use serde::Serialize;
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
+
+type DimensionCacheKey = (u64, u64);
+type DimensionCacheEntry = (DimensionCacheKey, Option<(u32, u32)>);
+
+static IMAGE_DIM_CACHE: OnceLock<Mutex<HashMap<PathBuf, DimensionCacheEntry>>> = OnceLock::new();
+
+fn cached_image_dimensions(
+    path: &Path,
+    modified_ms: u64,
+    size_bytes: u64,
+) -> (Option<u32>, Option<u32>) {
+    let cache = IMAGE_DIM_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = (modified_ms, size_bytes);
+
+    if let Ok(guard) = cache.lock() {
+        if let Some((cached_key, dims)) = guard.get(path) {
+            if *cached_key == key {
+                return match dims {
+                    Some((w, h)) => (Some(*w), Some(*h)),
+                    None => (None, None),
+                };
+            }
+        }
+    }
+
+    let dims = image::image_dimensions(path).ok();
+    if let Ok(mut guard) = cache.lock() {
+        if guard.len() > 2048 {
+            guard.clear();
+        }
+        guard.insert(path.to_path_buf(), (key, dims));
+    }
+
+    match dims {
+        Some((w, h)) => (Some(w), Some(h)),
+        None => (None, None),
+    }
+}
 
 pub const THUMBS_DIR_NAME: &str = ".klipr-thumbs";
 
@@ -88,9 +128,7 @@ pub fn scan_captures(save_dir: &Path) -> Result<Vec<CaptureItem>, String> {
             .unwrap_or(0);
 
         let (width, height) = if kind == CaptureKind::Screenshot {
-            image::image_dimensions(&path)
-                .map(|(w, h)| (Some(w), Some(h)))
-                .unwrap_or((None, None))
+            cached_image_dimensions(&path, created_at_ms, metadata.len())
         } else {
             (None, None)
         };

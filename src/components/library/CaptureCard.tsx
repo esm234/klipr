@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import {
   formatBytes,
@@ -17,7 +17,7 @@ interface CaptureCardProps {
   onDelete: (item: CaptureItem) => Promise<void>;
 }
 
-export function CaptureCard({
+export const CaptureCard = memo(function CaptureCard({
   item,
   onPreview,
   onEdit,
@@ -69,7 +69,7 @@ export function CaptureCard({
           onPreview(item);
         }
       }}
-      className="group overflow-hidden rounded-[13px] border border-border bg-surface transition-all hover:border-border-strong hover:shadow-[0_6px_20px_rgba(0,0,0,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      className="group overflow-hidden rounded-[13px] border border-border bg-surface transition-all [content-visibility:auto] [contain-intrinsic-size:auto_220px] hover:border-border-strong hover:shadow-[0_6px_20px_rgba(0,0,0,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
     >
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-surface-subtle">
         {previewSrc ? (
@@ -166,4 +166,4 @@ export function CaptureCard({
       </div>
     </article>
   );
-}
+});

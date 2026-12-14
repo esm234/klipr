@@ -1,12 +1,22 @@
-import { useMemo, useState } from "react";
-import { ImageEditorModal } from "@/components/editor/ImageEditorModal";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { CaptureCard } from "@/components/library/CaptureCard";
-import { MediaPreviewModal } from "@/components/library/MediaPreviewModal";
 import { KbdBadge } from "@/components/ui/KbdBadge";
 import { openCaptureOverlay, openSaveDirectory } from "@/lib/tauri";
 import type { CaptureItem, LibraryFilter } from "@/types/capture";
+
+const MediaPreviewModal = lazy(() =>
+  import("@/components/library/MediaPreviewModal").then((m) => ({
+    default: m.MediaPreviewModal,
+  }))
+);
+
+const ImageEditorModal = lazy(() =>
+  import("@/components/editor/ImageEditorModal").then((m) => ({
+    default: m.ImageEditorModal,
+  }))
+);
 
 interface LibraryViewProps {
   filter: LibraryFilter;
@@ -73,14 +83,38 @@ export function LibraryView({
     : -1;
   const activePreview = previewIndex >= 0 ? filtered[previewIndex] : null;
 
-  const handleRefresh = async () => {
+  const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
       await onRefresh();
     } finally {
       setRefreshing(false);
     }
-  };
+  }, [onRefresh]);
+
+  const handlePreview = useCallback((selected: CaptureItem) => {
+    setPreviewId(selected.id);
+  }, []);
+
+  const handleEdit = useCallback((selected: CaptureItem) => {
+    setPreviewId(null);
+    setEditingItem(selected);
+  }, []);
+
+  const handleCopyItem = useCallback(
+    (selected: CaptureItem) => onCopy(selected.path),
+    [onCopy]
+  );
+
+  const handleRevealItem = useCallback(
+    (selected: CaptureItem) => onReveal(selected.path),
+    [onReveal]
+  );
+
+  const handleDeleteItem = useCallback(
+    (selected: CaptureItem) => onDelete(selected.path),
+    [onDelete]
+  );
 
   return (
     <div>
@@ -186,41 +220,40 @@ export function LibraryView({
             <CaptureCard
               key={item.id}
               item={item}
-              onPreview={(selected) => setPreviewId(selected.id)}
-              onEdit={(selected) => setEditingItem(selected)}
-              onCopy={(selected) => onCopy(selected.path)}
-              onReveal={(selected) => onReveal(selected.path)}
-              onDelete={(selected) => onDelete(selected.path)}
+              onPreview={handlePreview}
+              onEdit={handleEdit}
+              onCopy={handleCopyItem}
+              onReveal={handleRevealItem}
+              onDelete={handleDeleteItem}
             />
           ))}
         </div>
       )}
 
-      {activePreview ? (
-        <MediaPreviewModal
-          item={activePreview}
-          hasPrev={previewIndex > 0}
-          hasNext={previewIndex < filtered.length - 1}
-          onClose={() => setPreviewId(null)}
-          onPrev={() => setPreviewId(filtered[previewIndex - 1].id)}
-          onNext={() => setPreviewId(filtered[previewIndex + 1].id)}
-          onEdit={(selected) => {
-            setPreviewId(null);
-            setEditingItem(selected);
-          }}
-          onCopy={(selected) => onCopy(selected.path)}
-          onReveal={(selected) => onReveal(selected.path)}
-          onDelete={(selected) => onDelete(selected.path)}
-        />
-      ) : null}
+      <Suspense fallback={null}>
+        {activePreview ? (
+          <MediaPreviewModal
+            item={activePreview}
+            hasPrev={previewIndex > 0}
+            hasNext={previewIndex < filtered.length - 1}
+            onClose={() => setPreviewId(null)}
+            onPrev={() => setPreviewId(filtered[previewIndex - 1].id)}
+            onNext={() => setPreviewId(filtered[previewIndex + 1].id)}
+            onEdit={handleEdit}
+            onCopy={handleCopyItem}
+            onReveal={handleRevealItem}
+            onDelete={handleDeleteItem}
+          />
+        ) : null}
 
-      {editingItem ? (
-        <ImageEditorModal
-          item={editingItem}
-          onClose={() => setEditingItem(null)}
-          onSaved={onRefresh}
-        />
-      ) : null}
+        {editingItem ? (
+          <ImageEditorModal
+            item={editingItem}
+            onClose={() => setEditingItem(null)}
+            onSaved={onRefresh}
+          />
+        ) : null}
+      </Suspense>
     </div>
   );
 }
