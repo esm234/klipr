@@ -1,8 +1,18 @@
 import { PageHeader } from "@/components/layout/PageHeader";
 import { SettingsCard } from "@/components/layout/SettingsCard";
 import { SettingsRow } from "@/components/layout/SettingsRow";
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from "@/components/ui/SegmentedControl";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
-import type { KliprConfig } from "@/types/settings";
+import type { KliprConfig, ThemeMode } from "@/types/settings";
+
+const THEME_OPTIONS: readonly SegmentedOption<ThemeMode>[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
 
 interface PreferencesViewProps {
   settings: KliprConfig;
@@ -20,8 +30,27 @@ export function PreferencesView({
       <PageHeader
         icon="sliders"
         title="Preferences"
-        description="Control background tray behavior and general application settings."
+        description="Customize appearance, background tray behavior, and general settings."
       />
+
+      <SettingsCard title="Appearance">
+        <SettingsRow
+          title="Theme"
+          description="Follow your operating system theme or force light or dark mode."
+        >
+          <SegmentedControl
+            ariaLabel="Application theme"
+            options={THEME_OPTIONS}
+            value={settings.app.theme}
+            onChange={(theme) =>
+              onPatch((prev) => ({
+                ...prev,
+                app: { ...prev.app, theme },
+              }))
+            }
+          />
+        </SettingsRow>
+      </SettingsCard>
 
       <SettingsCard title="Desktop integration">
         <SettingsRow
@@ -65,7 +94,7 @@ export function PreferencesView({
           <button
             type="button"
             onClick={() => void onReset()}
-            className="inline-flex h-8 items-center rounded-[8px] border border-border bg-surface px-3 text-[12.5px] font-semibold text-[#B42318] transition hover:border-[#FECDCA] hover:bg-[#FEF3F2]"
+            className="inline-flex h-8 items-center rounded-[8px] border border-border bg-surface px-3 text-[12.5px] font-semibold text-danger transition hover:border-danger-border hover:bg-danger-bg"
           >
             Reset defaults
           </button>

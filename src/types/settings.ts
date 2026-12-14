@@ -1,5 +1,6 @@
 export type ImageFormat = "png" | "jpg" | "webp";
 export type VideoQuality = "standard" | "high" | "lossless";
+export type ThemeMode = "system" | "light" | "dark";
 
 export interface ShortcutSettings {
   captureOverlay: string;
@@ -28,6 +29,7 @@ export interface StorageSettings {
 }
 
 export interface AppPreferences {
+  theme: ThemeMode;
   minimizeToTray: boolean;
   launchAtStartup: boolean;
   openLibraryAfterCapture: boolean;
@@ -71,6 +73,7 @@ export const DEFAULT_SETTINGS: KliprConfig = {
     filenamePrefix: "klipr",
   },
   app: {
+    theme: "system",
     minimizeToTray: true,
     launchAtStartup: false,
     openLibraryAfterCapture: false,

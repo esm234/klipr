@@ -26,6 +26,14 @@ pub enum VideoQuality {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ShortcutSettings {
     pub capture_overlay: String,
@@ -104,6 +112,7 @@ impl Default for StorageSettings {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AppPreferences {
+    pub theme: ThemeMode,
     pub minimize_to_tray: bool,
     pub launch_at_startup: bool,
     pub open_library_after_capture: bool,
@@ -112,6 +121,7 @@ pub struct AppPreferences {
 impl Default for AppPreferences {
     fn default() -> Self {
         Self {
+            theme: ThemeMode::System,
             minimize_to_tray: true,
             launch_at_startup: false,
             open_library_after_capture: false,

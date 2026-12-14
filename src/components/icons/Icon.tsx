@@ -196,6 +196,16 @@ const ICON_PATHS = {
       <path d="M12 5V19" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/><path d="M5 12H19" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/>
     </>
   ),
+  "sun": (
+    <>
+      <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/><path d="M19 12L21 12" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/><path d="M16.95 16.95L18.364 18.364" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/><path d="M12 19L12 21" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/><path d="M7.05 16.95L5.636 18.364" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/><path d="M5 12L3 12" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/><path d="M7.05 7.05L5.636 5.636" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/><path d="M12 5L12 3" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/><path d="M16.95 7.05L18.364 5.636" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/>
+    </>
+  ),
+  "moon": (
+    <>
+      <g transform="translate(0.03 -0.03)"><path d="M20.25 14.5A8.5 8.5 0 1 1 9.5 3.75A9 9 0 0 0 20.25 14.5Z" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10"/></g>
+    </>
+  ),
 } as const satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICON_PATHS;

@@ -20,7 +20,7 @@ export function SegmentedControl<T extends string | number>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="inline-flex items-center rounded-[9px] bg-[#EFEFF3] p-[3px]"
+      className="inline-flex items-center rounded-[9px] bg-segment-track p-[3px]"
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -33,7 +33,7 @@ export function SegmentedControl<T extends string | number>({
             onClick={() => onChange(option.value)}
             className={`rounded-[7px] px-2.5 py-1 text-[12px] transition-all duration-150 ${
               active
-                ? "bg-white font-semibold text-ink shadow-[0_1px_2px_rgba(16,24,40,0.08)]"
+                ? "bg-segment-active font-semibold text-ink shadow-[0_1px_2px_rgba(0,0,0,0.12)]"
                 : "font-medium text-ink-muted hover:text-ink"
             }`}
           >

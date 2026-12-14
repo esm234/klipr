@@ -1,19 +1,90 @@
 @import "tailwindcss";
 
-@theme {
+:root {
+  color-scheme: light;
+  --klipr-canvas: #f8f8fa;
+  --klipr-sidebar: #fbfbfc;
+  --klipr-surface: #ffffff;
+  --klipr-surface-subtle: #f3f3f6;
+  --klipr-card-header: #f3f3f6;
+  --klipr-nav-active: #ececef;
+  --klipr-nav-hover: #f2f2f5;
+  --klipr-segment-track: #efeff3;
+  --klipr-segment-active: #ffffff;
+  --klipr-kbd-bg: #f4f5f8;
+  --klipr-kbd-border: #d8dae2;
+  --klipr-toggle-off: #d5d7df;
+  --klipr-border: #e6e7ec;
+  --klipr-border-strong: #d4d6de;
+  --klipr-divider: #efeff2;
+  --klipr-ink: #111318;
+  --klipr-ink-secondary: #2b2e36;
+  --klipr-ink-muted: #656975;
+  --klipr-ink-subtle: #8c919e;
+  --klipr-accent: #5865f2;
+  --klipr-accent-hover: #4752c4;
+  --klipr-success: #15803d;
+  --klipr-danger: #b42318;
+  --klipr-danger-bg: #fef3f2;
+  --klipr-danger-border: #fecdca;
+}
+
+.dark {
+  color-scheme: dark;
+  --klipr-canvas: #111216;
+  --klipr-sidebar: #16171c;
+  --klipr-surface: #1b1d24;
+  --klipr-surface-subtle: #23262f;
+  --klipr-card-header: #20222b;
+  --klipr-nav-active: #272a34;
+  --klipr-nav-hover: #1f222b;
+  --klipr-segment-track: #14161b;
+  --klipr-segment-active: #2a2d38;
+  --klipr-kbd-bg: #242731;
+  --klipr-kbd-border: #363a48;
+  --klipr-toggle-off: #353846;
+  --klipr-border: #2a2d38;
+  --klipr-border-strong: #3a3e4d;
+  --klipr-divider: #242732;
+  --klipr-ink: #f3f4f7;
+  --klipr-ink-secondary: #d4d7e0;
+  --klipr-ink-muted: #989eae;
+  --klipr-ink-subtle: #6e7485;
+  --klipr-accent: #6366f1;
+  --klipr-accent-hover: #818cf8;
+  --klipr-success: #34d399;
+  --klipr-danger: #f87171;
+  --klipr-danger-bg: #2a181a;
+  --klipr-danger-border: #5c262a;
+}
+
+@theme inline {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --color-canvas: #f8f8fa;
-  --color-sidebar: #fbfbfc;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f3f3f6;
-  --color-border: #e6e7ec;
-  --color-border-strong: #d4d6de;
-  --color-ink: #111318;
-  --color-ink-muted: #656975;
-  --color-ink-subtle: #8c919e;
-  --color-accent: #4f46e5;
-  --color-accent-hover: #4338ca;
-  --color-success: #15803d;
+  --color-canvas: var(--klipr-canvas);
+  --color-sidebar: var(--klipr-sidebar);
+  --color-surface: var(--klipr-surface);
+  --color-surface-subtle: var(--klipr-surface-subtle);
+  --color-card-header: var(--klipr-card-header);
+  --color-nav-active: var(--klipr-nav-active);
+  --color-nav-hover: var(--klipr-nav-hover);
+  --color-segment-track: var(--klipr-segment-track);
+  --color-segment-active: var(--klipr-segment-active);
+  --color-kbd-bg: var(--klipr-kbd-bg);
+  --color-kbd-border: var(--klipr-kbd-border);
+  --color-toggle-off: var(--klipr-toggle-off);
+  --color-border: var(--klipr-border);
+  --color-border-strong: var(--klipr-border-strong);
+  --color-divider: var(--klipr-divider);
+  --color-ink: var(--klipr-ink);
+  --color-ink-secondary: var(--klipr-ink-secondary);
+  --color-ink-muted: var(--klipr-ink-muted);
+  --color-ink-subtle: var(--klipr-ink-subtle);
+  --color-accent: var(--klipr-accent);
+  --color-accent-hover: var(--klipr-accent-hover);
+  --color-success: var(--klipr-success);
+  --color-danger: var(--klipr-danger);
+  --color-danger-bg: var(--klipr-danger-bg);
+  --color-danger-border: var(--klipr-danger-border);
 }
 
 @layer base {
@@ -22,6 +93,8 @@
   #root {
     height: 100%;
     font-family: var(--font-sans);
+    background-color: var(--klipr-canvas);
+    color: var(--klipr-ink);
   }
 
   button:not(:disabled),

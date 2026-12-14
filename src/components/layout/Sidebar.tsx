@@ -51,15 +51,61 @@ interface SidebarProps {
   active: NavSectionId;
   onSelect: (id: NavSectionId) => void;
   captureShortcut: string;
+  resolvedTheme: "light" | "dark";
+  onToggleTheme: () => void;
+  counts?: {
+    all: number;
+    screenshots: number;
+    recordings: number;
+  };
 }
 
-export function Sidebar({ active, onSelect, captureShortcut }: SidebarProps) {
+export function Sidebar({
+  active,
+  onSelect,
+  captureShortcut,
+  resolvedTheme,
+  onToggleTheme,
+  counts,
+}: SidebarProps) {
+  const getBadgeCount = (id: NavSectionId): number | null => {
+    if (!counts) return null;
+    if (id === "all-captures") return counts.all;
+    if (id === "screenshots") return counts.screenshots;
+    if (id === "recordings") return counts.recordings;
+    return null;
+  };
+
   return (
-    <aside className="flex h-full w-[228px] shrink-0 flex-col border-r border-[#ECECEF] bg-sidebar px-3.5 py-5 select-none">
-      <div className="mb-4 px-2">
-        <div className="text-[16px] font-bold tracking-[-0.02em] text-ink">
-          Klipr
+    <aside className="flex h-full w-[232px] shrink-0 flex-col border-r border-border bg-sidebar px-3.5 py-5 select-none">
+      <div className="mb-4 flex items-center justify-between px-2">
+        <div className="flex items-center gap-2">
+          <img
+            src="/icon.png"
+            alt=""
+            className="h-5 w-5 rounded-[5px]"
+          />
+          <span className="text-[16px] font-bold tracking-[-0.02em] text-ink">
+            Klipr
+          </span>
         </div>
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          title={
+            resolvedTheme === "dark"
+              ? "Switch to light mode"
+              : "Switch to dark mode"
+          }
+          aria-label={
+            resolvedTheme === "dark"
+              ? "Switch to light mode"
+              : "Switch to dark mode"
+          }
+          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-ink-muted transition-colors hover:bg-nav-hover hover:text-ink"
+        >
+          <Icon name={resolvedTheme === "dark" ? "sun" : "moon"} size={15} />
+        </button>
       </div>
 
       <nav className="flex-1 space-y-5 overflow-y-auto">
@@ -71,25 +117,33 @@ export function Sidebar({ active, onSelect, captureShortcut }: SidebarProps) {
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const isActive = active === item.id;
+                const badgeCount = getBadgeCount(item.id);
                 return (
                   <li key={item.id}>
                     <button
                       type="button"
                       onClick={() => onSelect(item.id)}
-                      className={`flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-[7px] text-left text-[13px] transition-colors ${
+                      className={`flex w-full items-center justify-between rounded-[8px] px-2.5 py-[7px] text-left text-[13px] transition-colors ${
                         isActive
-                          ? "bg-[#ECECEF] font-semibold text-ink"
-                          : "font-medium text-[#4A4E58] hover:bg-[#F2F2F5] hover:text-ink"
+                          ? "bg-nav-active font-semibold text-ink"
+                          : "font-medium text-ink-secondary hover:bg-nav-hover hover:text-ink"
                       }`}
                     >
-                      <Icon
-                        name={item.icon}
-                        size={16}
-                        className={
-                          isActive ? "text-ink" : "text-[#6D727F]"
-                        }
-                      />
-                      <span>{item.label}</span>
+                      <span className="flex items-center gap-2.5">
+                        <Icon
+                          name={item.icon}
+                          size={16}
+                          className={
+                            isActive ? "text-ink" : "text-ink-muted"
+                          }
+                        />
+                        <span>{item.label}</span>
+                      </span>
+                      {badgeCount !== null && badgeCount > 0 ? (
+                        <span className="text-[11px] font-medium text-ink-subtle tabular-nums">
+                          {badgeCount}
+                        </span>
+                      ) : null}
                     </button>
                   </li>
                 );

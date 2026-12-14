@@ -66,7 +66,7 @@ export function StorageView({
             <button
               type="button"
               onClick={() => void handleBrowse()}
-              className="inline-flex h-8 items-center rounded-[8px] border border-border bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink transition hover:bg-[#E7E8EE]"
+              className="inline-flex h-8 items-center rounded-[8px] border border-border bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink transition hover:bg-nav-active"
             >
               Change…
             </button>

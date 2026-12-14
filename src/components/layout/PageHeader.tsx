@@ -17,7 +17,7 @@ export function PageHeader({
   return (
     <div className="mb-6 flex items-start justify-between gap-4">
       <div className="flex items-center gap-3.5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-[#E6E7EC]/80 bg-[#EFEFF3] text-ink">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-border bg-surface-subtle text-ink">
           <Icon name={icon} size={20} />
         </div>
         <div>
