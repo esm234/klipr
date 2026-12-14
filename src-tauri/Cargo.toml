@@ -1,0 +1,21 @@
+[package]
+name = "klipr"
+version = "0.1.0"
+description = "Fast, lightweight open-source screenshot and screen recording desktop app."
+authors = ["Klipr Contributors"]
+license = "MIT"
+repository = "https://github.com/esm234/klipr"
+edition = "2021"
+
+[lib]
+name = "klipr_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
