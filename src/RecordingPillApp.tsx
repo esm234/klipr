@@ -1,4 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { getRecordingStatus, stopVideoRecording } from "@/lib/tauri";
@@ -66,6 +67,13 @@ export default function RecordingPillApp() {
     };
   }, []);
 
+  const handleDragStart = (event: React.MouseEvent) => {
+    if (event.button !== 0) return;
+    if ("__TAURI_INTERNALS__" in window) {
+      void getCurrentWindow().startDragging();
+    }
+  };
+
   const handleStop = async () => {
     if (stopping) return;
     setStopping(true);
@@ -79,13 +87,27 @@ export default function RecordingPillApp() {
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-transparent">
       <div
-        data-tauri-drag-region
-        className="flex h-[42px] w-full items-center justify-between gap-3 rounded-full border border-white/15 bg-[#15171E] pr-1.5 pl-3.5 text-white"
+        onMouseDown={handleDragStart}
+        title="Drag to move"
+        className="flex h-[42px] w-full cursor-grab items-center justify-between gap-2.5 rounded-full border border-white/15 bg-[#15171E] pr-1.5 pl-3 text-white active:cursor-grabbing"
       >
-        <div
-          data-tauri-drag-region
-          className="flex items-center gap-2.5"
-        >
+        <div className="pointer-events-none flex items-center gap-2">
+          <svg
+            width="10"
+            height="14"
+            viewBox="0 0 10 14"
+            fill="currentColor"
+            className="text-white/35"
+            aria-hidden="true"
+          >
+            <circle cx="2.5" cy="2.5" r="1.2" />
+            <circle cx="7.5" cy="2.5" r="1.2" />
+            <circle cx="2.5" cy="7" r="1.2" />
+            <circle cx="7.5" cy="7" r="1.2" />
+            <circle cx="2.5" cy="11.5" r="1.2" />
+            <circle cx="7.5" cy="11.5" r="1.2" />
+          </svg>
+
           <span className="relative flex h-2.5 w-2.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-500 opacity-75" />
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
@@ -100,9 +122,10 @@ export default function RecordingPillApp() {
 
         <button
           type="button"
+          onMouseDown={(event) => event.stopPropagation()}
           onClick={() => void handleStop()}
           disabled={stopping}
-          className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-[#E11D48] px-3 text-[12px] font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-60"
+          className="inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-full bg-[#E11D48] px-3 text-[12px] font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-60"
         >
           <Icon name="stop" size={12} />
           {stopping ? "Saving…" : "Stop"}
