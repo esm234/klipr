@@ -69,8 +69,8 @@ pub fn run() {
                         .unwrap_or(false);
 
                     if minimize_to_tray {
-                        api.prevent_close();
                         let _ = window.hide();
+                        api.prevent_close();
                     } else {
                         let handle = window.app_handle().clone();
                         std::thread::spawn(move || {

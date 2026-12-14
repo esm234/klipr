@@ -1,7 +1,7 @@
 use crate::commands::settings::SettingsState;
 use crate::commands::windows::{
-    build_or_show_quick_dock, hide_preview_window, hide_quick_dock, open_post_capture_preview,
-    window_build_guard,
+    build_or_show_quick_dock, hide_preview_window, open_post_capture_preview,
+    park_quick_dock_for_capture, restore_quick_dock_after_capture, window_build_guard,
 };
 use crate::core::capture::{
     build_preview_url, capture_primary_monitor, crop_normalized, encode_fast_bmp, save_screenshot,
@@ -79,11 +79,8 @@ fn hide_floating_chrome_for_capture(app: &AppHandle, hide_main: bool) -> (bool, 
         }
     }
 
-    if let Some(dock_win) = app.get_webview_window("dock") {
-        if dock_win.is_visible().unwrap_or(false) {
-            hide_quick_dock(app);
-            hid_any = true;
-        }
+    if park_quick_dock_for_capture(app) {
+        hid_any = true;
     }
 
     if let Some(preview_win) = app.get_webview_window("preview") {
@@ -173,7 +170,7 @@ pub fn capture_fullscreen_instant_inner(app: &AppHandle) -> Result<CaptureItem, 
     let (image, _, _) = capture_primary_monitor()?;
 
     if should_show_quick_dock(app) {
-        let _ = build_or_show_quick_dock(app);
+        restore_quick_dock_after_capture(app);
     }
 
     let settings_state = app.state::<SettingsState>();
@@ -216,7 +213,7 @@ pub fn cleanup_overlay_window(app: &AppHandle, restore_main: bool) {
     }
 
     if should_show_quick_dock(app) {
-        let _ = build_or_show_quick_dock(app);
+        restore_quick_dock_after_capture(app);
     }
 
     let should_restore = overlay_state

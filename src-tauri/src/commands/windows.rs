@@ -1,17 +1,46 @@
 use crate::core::library::CaptureItem;
 use std::sync::{Mutex, OnceLock};
 use tauri::window::Color;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
+};
 
 /// Serializes WebView2 window creation on Windows so two secondary windows
 /// (e.g. dock, overlay, preview, recording pill) never race COM initialization.
 static WINDOW_BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static SAVED_DOCK_POS: OnceLock<Mutex<Option<PhysicalPosition<i32>>>> = OnceLock::new();
 
 pub fn window_build_guard() -> std::sync::MutexGuard<'static, ()> {
     WINDOW_BUILD_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(target_os = "windows")]
+extern "system" {
+    fn SetWindowDisplayAffinity(hwnd: isize, dw_affinity: u32) -> i32;
+}
+
+/// Excludes a floating utility window (Quick Dock, Recording Pill) from OS screen
+/// capture APIs on Windows 10 2004+ / Windows 11 (`WDA_EXCLUDEFROMCAPTURE`) so it
+/// remains visible to the user but never appears inside screenshots or recordings.
+pub fn exclude_window_from_capture(window: &WebviewWindow) {
+    #[cfg(target_os = "windows")]
+    {
+        const WDA_EXCLUDEFROMCAPTURE: u32 = 0x0000_0011;
+        if let Ok(hwnd) = window.hwnd() {
+            unsafe {
+                let _ = SetWindowDisplayAffinity(hwnd.0 as isize, WDA_EXCLUDEFROMCAPTURE);
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = window;
+    }
 }
 
 #[derive(Default)]
@@ -23,7 +52,16 @@ pub fn build_or_show_quick_dock(app: &AppHandle) -> Result<(), String> {
     let _guard = window_build_guard();
 
     if let Some(win) = app.get_webview_window("dock") {
+        let saved = SAVED_DOCK_POS
+            .get_or_init(|| Mutex::new(None))
+            .lock()
+            .ok()
+            .and_then(|mut g| g.take());
+        if let Some(pos) = saved {
+            let _ = win.set_position(pos);
+        }
         let _ = win.show();
+        exclude_window_from_capture(&win);
         return Ok(());
     }
 
@@ -52,10 +90,48 @@ pub fn build_or_show_quick_dock(app: &AppHandle) -> Result<(), String> {
         builder = builder.position(x, y);
     }
 
-    builder
+    let win = builder
         .build()
         .map_err(|e| format!("Failed to create Quick Dock window: {e}"))?;
+    exclude_window_from_capture(&win);
     Ok(())
+}
+
+/// Temporarily parks the Quick Dock off-screen during capture or recording without
+/// calling `SW_HIDE`, avoiding Windows WebView2 transparent-window hide/show glitches
+/// while preserving the user's exact dragged position.
+pub fn park_quick_dock_for_capture(app: &AppHandle) -> bool {
+    let Some(win) = app.get_webview_window("dock") else {
+        return false;
+    };
+    if !win.is_visible().unwrap_or(false) {
+        return false;
+    }
+
+    if let Ok(pos) = win.outer_position() {
+        if pos.x > -10_000 && pos.y > -10_000 {
+            if let Ok(mut guard) = SAVED_DOCK_POS.get_or_init(|| Mutex::new(None)).lock() {
+                *guard = Some(pos);
+            }
+        }
+    }
+
+    let _ = win.set_position(PhysicalPosition::new(-32_000, -32_000));
+    true
+}
+
+pub fn restore_quick_dock_after_capture(app: &AppHandle) {
+    let Some(win) = app.get_webview_window("dock") else {
+        return;
+    };
+    let saved = SAVED_DOCK_POS
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .ok()
+        .and_then(|mut g| g.take());
+    if let Some(pos) = saved {
+        let _ = win.set_position(pos);
+    }
 }
 
 pub fn hide_quick_dock(app: &AppHandle) {

@@ -1,6 +1,9 @@
 use crate::commands::capture::{cleanup_overlay_window, OverlayState};
 use crate::commands::settings::SettingsState;
-use crate::commands::windows::{build_or_show_quick_dock, hide_quick_dock, window_build_guard};
+use crate::commands::windows::{
+    exclude_window_from_capture, park_quick_dock_for_capture, restore_quick_dock_after_capture,
+    window_build_guard,
+};
 use crate::core::capture::NormalizedRegion;
 use crate::core::library::CaptureItem;
 use crate::core::recorder::{
@@ -42,6 +45,7 @@ fn open_recording_pill(app: &AppHandle) {
     let _guard = window_build_guard();
 
     if let Some(pill) = app.get_webview_window("recording") {
+        exclude_window_from_capture(&pill);
         let _ = pill.show();
         return;
     }
@@ -72,7 +76,9 @@ fn open_recording_pill(app: &AppHandle) {
         builder = builder.position(x, y);
     }
 
-    let _ = builder.build();
+    if let Ok(pill) = builder.build() {
+        exclude_window_from_capture(&pill);
+    }
 }
 
 pub fn current_recording_status(app: &AppHandle) -> RecordingStatus {
@@ -130,13 +136,12 @@ pub fn start_recording_inner(
         }
     };
 
-    // Ensure the capture overlay and quick dock are hidden before FFmpeg grabs frame 1.
-    hide_quick_dock(app);
+    // Ensure the capture overlay and quick dock are out of the way before FFmpeg grabs frame 1.
     if app.get_webview_window("overlay").is_some() {
         cleanup_overlay_window(app, false);
-        hide_quick_dock(app);
-        std::thread::sleep(Duration::from_millis(100));
     }
+    park_quick_dock_for_capture(app);
+    std::thread::sleep(Duration::from_millis(80));
 
     let settings_state = app.state::<SettingsState>();
     let (config, save_dir) = {
@@ -190,7 +195,7 @@ pub fn stop_recording_inner(app: &AppHandle) -> Result<CaptureItem, String> {
         .and_then(|s| s.config.lock().ok().map(|c| c.app.show_quick_dock))
         .unwrap_or(true);
     if show_dock {
-        let _ = build_or_show_quick_dock(app);
+        restore_quick_dock_after_capture(app);
     }
 
     let item = finalize_recording(active)?;
