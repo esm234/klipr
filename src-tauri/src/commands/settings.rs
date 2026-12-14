@@ -1,4 +1,5 @@
 use crate::core::config::{check_ffmpeg, FfmpegStatus, KliprConfig};
+use crate::shortcuts::sync_global_shortcuts;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -23,6 +24,7 @@ pub fn get_settings(state: State<'_, SettingsState>) -> Result<KliprConfig, Stri
 #[tauri::command]
 pub fn update_settings(
     settings: KliprConfig,
+    app: AppHandle,
     state: State<'_, SettingsState>,
 ) -> Result<KliprConfig, String> {
     let mut next = settings;
@@ -40,11 +42,17 @@ pub fn update_settings(
         .lock()
         .map_err(|_| "Settings state lock poisoned".to_string())?;
     *guard = next.clone();
+    drop(guard);
+
+    sync_global_shortcuts(&app, &next);
     Ok(next)
 }
 
 #[tauri::command]
-pub fn reset_settings(state: State<'_, SettingsState>) -> Result<KliprConfig, String> {
+pub fn reset_settings(
+    app: AppHandle,
+    state: State<'_, SettingsState>,
+) -> Result<KliprConfig, String> {
     let defaults = KliprConfig::with_default_save_dir(&state.default_save_dir);
     defaults.save_to(&state.config_path)?;
 
@@ -53,6 +61,9 @@ pub fn reset_settings(state: State<'_, SettingsState>) -> Result<KliprConfig, St
         .lock()
         .map_err(|_| "Settings state lock poisoned".to_string())?;
     *guard = defaults.clone();
+    drop(guard);
+
+    sync_global_shortcuts(&app, &defaults);
     Ok(defaults)
 }
 

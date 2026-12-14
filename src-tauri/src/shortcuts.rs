@@ -1,0 +1,33 @@
+use crate::commands::capture::{capture_fullscreen_instant_inner, open_capture_overlay_inner};
+use crate::core::config::KliprConfig;
+use tauri::AppHandle;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+
+fn parse_shortcut(raw: &str) -> Option<Shortcut> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    trimmed.parse::<Shortcut>().ok()
+}
+
+pub fn sync_global_shortcuts(app: &AppHandle, config: &KliprConfig) {
+    let manager = app.global_shortcut();
+    let _ = manager.unregister_all();
+
+    if let Some(overlay_shortcut) = parse_shortcut(&config.shortcuts.capture_overlay) {
+        let _ = manager.on_shortcut(overlay_shortcut, |app_handle, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                let _ = open_capture_overlay_inner(app_handle, false);
+            }
+        });
+    }
+
+    if let Some(fullscreen_shortcut) = parse_shortcut(&config.shortcuts.capture_fullscreen) {
+        let _ = manager.on_shortcut(fullscreen_shortcut, |app_handle, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                let _ = capture_fullscreen_instant_inner(app_handle);
+            }
+        });
+    }
+}
