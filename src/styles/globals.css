@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
   --klipr-canvas: #f8f8fa;
   --klipr-sidebar: #fbfbfc;
   --klipr-surface: #ffffff;
@@ -30,7 +29,6 @@
 }
 
 .dark {
-  color-scheme: dark;
   --klipr-canvas: #111216;
   --klipr-sidebar: #16171c;
   --klipr-surface: #1b1d24;
@@ -88,6 +86,22 @@
 }
 
 @layer base {
+  html.klipr-main {
+    color-scheme: light;
+  }
+
+  html.klipr-main.dark {
+    color-scheme: dark;
+  }
+
+  html.klipr-transparent,
+  html.klipr-transparent body,
+  html.klipr-transparent #root {
+    background: transparent !important;
+    background-color: transparent !important;
+    color-scheme: normal !important;
+  }
+
   html,
   body,
   #root {

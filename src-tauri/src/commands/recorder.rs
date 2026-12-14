@@ -7,6 +7,7 @@ use crate::core::recorder::{
 };
 use std::sync::Mutex;
 use std::time::Duration;
+use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use xcap::Monitor;
 
@@ -32,17 +33,18 @@ fn primary_monitor_geometry() -> Result<(i32, i32, u32, u32), String> {
 
 fn close_recording_pill(app: &AppHandle) {
     if let Some(pill) = app.get_webview_window("recording") {
-        let _ = pill.close();
+        let _ = pill.hide();
     }
 }
 
 fn open_recording_pill(app: &AppHandle) {
-    if app.get_webview_window("recording").is_some() {
+    if let Some(pill) = app.get_webview_window("recording") {
+        let _ = pill.show();
         return;
     }
 
-    let pill_w = 236.0;
-    let pill_h = 48.0;
+    let pill_w = 228.0;
+    let pill_h = 42.0;
 
     let mut builder =
         WebviewWindowBuilder::new(app, "recording", WebviewUrl::App("recording.html".into()))
@@ -50,6 +52,8 @@ fn open_recording_pill(app: &AppHandle) {
             .inner_size(pill_w, pill_h)
             .decorations(false)
             .transparent(true)
+            .shadow(false)
+            .background_color(Color(0, 0, 0, 0))
             .always_on_top(true)
             .skip_taskbar(true)
             .resizable(false)

@@ -1,6 +1,8 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { getRecordingStatus, stopVideoRecording } from "@/lib/tauri";
+import type { RecordingStatus } from "@/types/capture";
 
 function formatDuration(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -19,20 +21,49 @@ export default function RecordingPillApp() {
   useEffect(() => {
     let baseElapsed = 0;
     let startedAt = Date.now();
+    let disposed = false;
 
-    getRecordingStatus()
-      .then((status) => {
-        baseElapsed = status.elapsedMs;
-        startedAt = Date.now();
-        setElapsedMs(baseElapsed);
+    const syncFromBackend = () => {
+      getRecordingStatus()
+        .then((status) => {
+          if (disposed) return;
+          baseElapsed = status.elapsedMs;
+          startedAt = Date.now();
+          setElapsedMs(baseElapsed);
+          if (status.isRecording) setStopping(false);
+        })
+        .catch(() => {});
+    };
+
+    syncFromBackend();
+
+    let unlisten: (() => void) | null = null;
+    if ("__TAURI_INTERNALS__" in window) {
+      listen<RecordingStatus>("recording-state-changed", (event) => {
+        if (disposed) return;
+        if (event.payload.isRecording) {
+          baseElapsed = event.payload.elapsedMs;
+          startedAt = Date.now();
+          setElapsedMs(baseElapsed);
+          setStopping(false);
+        }
       })
-      .catch(() => {});
+        .then((fn) => {
+          if (disposed) fn();
+          else unlisten = fn;
+        })
+        .catch(() => {});
+    }
 
     const timer = window.setInterval(() => {
       setElapsedMs(baseElapsed + (Date.now() - startedAt));
     }, 250);
 
-    return () => window.clearInterval(timer);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      if (unlisten) unlisten();
+    };
   }, []);
 
   const handleStop = async () => {
@@ -46,10 +77,10 @@ export default function RecordingPillApp() {
   };
 
   return (
-    <div className="flex h-screen w-screen items-center justify-center bg-transparent p-1">
+    <div className="flex h-screen w-screen items-center justify-center bg-transparent">
       <div
         data-tauri-drag-region
-        className="flex h-10 w-full items-center justify-between gap-3 rounded-full border border-white/15 bg-[#15171E]/94 pr-1.5 pl-3.5 text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-md"
+        className="flex h-[42px] w-full items-center justify-between gap-3 rounded-full border border-white/15 bg-[#15171E] pr-1.5 pl-3.5 text-white"
       >
         <div
           data-tauri-drag-region
@@ -71,7 +102,7 @@ export default function RecordingPillApp() {
           type="button"
           onClick={() => void handleStop()}
           disabled={stopping}
-          className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[#E11D48] px-3 text-[12px] font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-60"
+          className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-[#E11D48] px-3 text-[12px] font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-60"
         >
           <Icon name="stop" size={12} />
           {stopping ? "Saving…" : "Stop"}
