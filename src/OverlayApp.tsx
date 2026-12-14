@@ -9,6 +9,7 @@ import {
   confirmScreenshotCapture,
   getOverlaySession,
   showOverlayWindow,
+  startVideoRecording,
   toAssetUrl,
 } from "@/lib/tauri";
 import type { NormalizedRegion, OverlaySessionInfo } from "@/types/capture";
@@ -75,11 +76,6 @@ export default function OverlayApp() {
   const handleConfirm = useCallback(async () => {
     if (!canCapture || busy) return;
 
-    if (captureType === "video") {
-      setNotice("Video recording will be wired in Milestone 5.");
-      return;
-    }
-
     setBusy(true);
     setNotice(null);
     try {
@@ -94,7 +90,12 @@ export default function OverlayApp() {
           height: selection.height / viewH,
         };
       }
-      await confirmScreenshotCapture(region);
+
+      if (captureType === "video") {
+        await startVideoRecording(region);
+      } else {
+        await confirmScreenshotCapture(region);
+      }
     } catch (err: unknown) {
       setNotice(err instanceof Error ? err.message : String(err));
       setBusy(false);

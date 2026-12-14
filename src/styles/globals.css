@@ -93,8 +93,6 @@
   #root {
     height: 100%;
     font-family: var(--font-sans);
-    background-color: var(--klipr-canvas);
-    color: var(--klipr-ink);
   }
 
   button:not(:disabled),

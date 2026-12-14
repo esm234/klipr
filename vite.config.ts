@@ -33,6 +33,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, "index.html"),
         overlay: resolve(__dirname, "overlay.html"),
+        recording: resolve(__dirname, "recording.html"),
       },
     },
   },

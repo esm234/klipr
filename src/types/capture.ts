@@ -28,3 +28,9 @@ export interface OverlaySessionInfo {
   monitorX: number;
   monitorY: number;
 }
+
+export interface RecordingStatus {
+  isRecording: boolean;
+  elapsedMs: number;
+  outputPath: string | null;
+}

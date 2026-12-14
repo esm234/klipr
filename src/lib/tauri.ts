@@ -5,6 +5,7 @@ import type {
   CaptureItem,
   NormalizedRegion,
   OverlaySessionInfo,
+  RecordingStatus,
 } from "@/types/capture";
 import {
   DEFAULT_SETTINGS,
@@ -143,4 +144,23 @@ export async function cancelCaptureOverlay(): Promise<void> {
 export async function captureFullscreenNow(): Promise<CaptureItem | null> {
   if (!isTauriRuntime()) return null;
   return invoke<CaptureItem>("capture_fullscreen_now");
+}
+
+export async function startVideoRecording(
+  region: NormalizedRegion | null
+): Promise<RecordingStatus | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<RecordingStatus>("start_video_recording", { region });
+}
+
+export async function stopVideoRecording(): Promise<CaptureItem | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<CaptureItem>("stop_video_recording");
+}
+
+export async function getRecordingStatus(): Promise<RecordingStatus> {
+  if (!isTauriRuntime()) {
+    return { isRecording: false, elapsedMs: 0, outputPath: null };
+  }
+  return invoke<RecordingStatus>("get_recording_status");
 }

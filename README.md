@@ -23,7 +23,7 @@
 - [x] Local media library for screenshots and recordings (preview, copy, delete)
 - [x] System tray integration & customizable global capture shortcut (e.g. `Alt+S`)
 - [x] Region and fullscreen capture overlay for screenshots
-- [ ] Region and fullscreen screen recording with floating status pill
+- [x] Region and fullscreen screen recording with floating status pill
 - [ ] Built-in quick image editor (crop, arrows, shapes, text, blur)
 
 ## Architecture
