@@ -1,6 +1,7 @@
 pub mod capture;
 pub mod config;
 pub mod library;
+pub mod recorder;
 
 use serde::Serialize;
 
