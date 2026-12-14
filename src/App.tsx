@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { Sidebar, type NavSectionId } from "@/components/layout/Sidebar";
 import { LibraryView } from "@/components/library/LibraryView";
@@ -47,6 +48,30 @@ export default function App() {
     getAppInfo()
       .then(setAppInfo)
       .catch(() => setAppInfo(DEFAULT_APP_INFO));
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
+      return;
+    }
+
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    listen<NavSectionId>("navigate-section", (event) => {
+      if (!disposed) {
+        setActiveSection(event.payload);
+      }
+    })
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+
+    return () => {
+      disposed = true;
+      if (unlisten) unlisten();
+    };
   }, []);
 
   const handleToggleTheme = () => {

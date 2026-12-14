@@ -34,6 +34,8 @@ export default defineConfig({
         main: resolve(__dirname, "index.html"),
         overlay: resolve(__dirname, "overlay.html"),
         recording: resolve(__dirname, "recording.html"),
+        dock: resolve(__dirname, "dock.html"),
+        preview: resolve(__dirname, "preview.html"),
       },
     },
   },

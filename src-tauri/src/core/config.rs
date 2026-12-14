@@ -58,6 +58,7 @@ pub struct CaptureSettings {
     pub copy_to_clipboard: bool,
     pub include_cursor: bool,
     pub show_notification: bool,
+    pub show_preview_after_capture: bool,
 }
 
 impl Default for CaptureSettings {
@@ -67,6 +68,7 @@ impl Default for CaptureSettings {
             copy_to_clipboard: true,
             include_cursor: false,
             show_notification: true,
+            show_preview_after_capture: true,
         }
     }
 }
@@ -113,6 +115,7 @@ impl Default for StorageSettings {
 #[serde(default, rename_all = "camelCase")]
 pub struct AppPreferences {
     pub theme: ThemeMode,
+    pub show_quick_dock: bool,
     pub minimize_to_tray: bool,
     pub launch_at_startup: bool,
     pub open_library_after_capture: bool,
@@ -122,6 +125,7 @@ impl Default for AppPreferences {
     fn default() -> Self {
         Self {
             theme: ThemeMode::System,
+            show_quick_dock: true,
             minimize_to_tray: true,
             launch_at_startup: false,
             open_library_after_capture: false,

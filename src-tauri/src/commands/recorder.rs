@@ -1,5 +1,6 @@
 use crate::commands::capture::{cleanup_overlay_window, OverlayState};
 use crate::commands::settings::SettingsState;
+use crate::commands::windows::{build_or_show_quick_dock, hide_quick_dock};
 use crate::core::capture::NormalizedRegion;
 use crate::core::library::CaptureItem;
 use crate::core::recorder::{
@@ -127,10 +128,12 @@ pub fn start_recording_inner(
         }
     };
 
-    // Ensure the capture overlay is fully closed before FFmpeg grabs the first frame.
+    // Ensure the capture overlay and quick dock are hidden before FFmpeg grabs frame 1.
+    hide_quick_dock(app);
     if app.get_webview_window("overlay").is_some() {
         cleanup_overlay_window(app, false);
-        std::thread::sleep(Duration::from_millis(120));
+        hide_quick_dock(app);
+        std::thread::sleep(Duration::from_millis(100));
     }
 
     let settings_state = app.state::<SettingsState>();
@@ -179,6 +182,14 @@ pub fn stop_recording_inner(app: &AppHandle) -> Result<CaptureItem, String> {
     };
 
     close_recording_pill(app);
+
+    let show_dock = app
+        .try_state::<SettingsState>()
+        .and_then(|s| s.config.lock().ok().map(|c| c.app.show_quick_dock))
+        .unwrap_or(true);
+    if show_dock {
+        let _ = build_or_show_quick_dock(app);
+    }
 
     let item = finalize_recording(active)?;
 

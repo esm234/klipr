@@ -13,6 +13,7 @@ export interface CaptureSettings {
   copyToClipboard: boolean;
   includeCursor: boolean;
   showNotification: boolean;
+  showPreviewAfterCapture: boolean;
 }
 
 export interface RecordingSettings {
@@ -30,6 +31,7 @@ export interface StorageSettings {
 
 export interface AppPreferences {
   theme: ThemeMode;
+  showQuickDock: boolean;
   minimizeToTray: boolean;
   launchAtStartup: boolean;
   openLibraryAfterCapture: boolean;
@@ -60,6 +62,7 @@ export const DEFAULT_SETTINGS: KliprConfig = {
     copyToClipboard: true,
     includeCursor: false,
     showNotification: true,
+    showPreviewAfterCapture: true,
   },
   recording: {
     fps: 30,
@@ -74,6 +77,7 @@ export const DEFAULT_SETTINGS: KliprConfig = {
   },
   app: {
     theme: "system",
+    showQuickDock: true,
     minimizeToTray: true,
     launchAtStartup: false,
     openLibraryAfterCapture: false,

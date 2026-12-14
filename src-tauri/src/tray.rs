@@ -1,5 +1,7 @@
 use crate::commands::capture::{capture_fullscreen_instant_inner, open_capture_overlay_inner};
 use crate::commands::recorder::{stop_recording_if_active, toggle_recording_inner};
+use crate::commands::settings::SettingsState;
+use crate::commands::windows::sync_quick_dock;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
@@ -7,6 +9,7 @@ use tauri::{AppHandle, Manager};
 pub const MENU_NEW_CAPTURE: &str = "tray_new_capture";
 pub const MENU_FULLSCREEN: &str = "tray_fullscreen";
 pub const MENU_TOGGLE_RECORD: &str = "tray_toggle_record";
+pub const MENU_TOGGLE_DOCK: &str = "tray_toggle_dock";
 pub const MENU_OPEN_MAIN: &str = "tray_open_main";
 pub const MENU_QUIT: &str = "tray_quit";
 
@@ -34,6 +37,13 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
         true,
         None::<&str>,
     )?;
+    let toggle_dock = MenuItem::with_id(
+        app,
+        MENU_TOGGLE_DOCK,
+        "Show / Hide Quick Dock",
+        true,
+        None::<&str>,
+    )?;
     let sep = PredefinedMenuItem::separator(app)?;
     let open_main = MenuItem::with_id(app, MENU_OPEN_MAIN, "Open Klipr", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, MENU_QUIT, "Quit Klipr", true, None::<&str>)?;
@@ -44,6 +54,7 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
             &new_capture,
             &fullscreen,
             &toggle_record,
+            &toggle_dock,
             &sep,
             &open_main,
             &quit,
@@ -58,7 +69,7 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
             MENU_NEW_CAPTURE => {
                 let handle = app.clone();
                 std::thread::spawn(move || {
-                    let _ = open_capture_overlay_inner(&handle, false);
+                    let _ = open_capture_overlay_inner(&handle, false, "screenshot");
                 });
             }
             MENU_FULLSCREEN => {
@@ -72,6 +83,17 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
                 std::thread::spawn(move || {
                     toggle_recording_inner(&handle);
                 });
+            }
+            MENU_TOGGLE_DOCK => {
+                if let Some(state) = app.try_state::<SettingsState>() {
+                    if let Ok(mut guard) = state.config.lock() {
+                        guard.app.show_quick_dock = !guard.app.show_quick_dock;
+                        let enabled = guard.app.show_quick_dock;
+                        let _ = guard.save_to(&state.config_path);
+                        drop(guard);
+                        sync_quick_dock(app, enabled);
+                    }
+                }
             }
             MENU_OPEN_MAIN => {
                 show_main_window(app);

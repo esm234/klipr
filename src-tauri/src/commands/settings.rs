@@ -1,3 +1,4 @@
+use crate::commands::windows::sync_quick_dock;
 use crate::core::config::{check_ffmpeg, FfmpegStatus, KliprConfig};
 use crate::shortcuts::sync_global_shortcuts;
 use std::fs;
@@ -45,6 +46,7 @@ pub fn update_settings(
     drop(guard);
 
     sync_global_shortcuts(&app, &next);
+    sync_quick_dock(&app, next.app.show_quick_dock);
     Ok(next)
 }
 
@@ -64,6 +66,7 @@ pub fn reset_settings(
     drop(guard);
 
     sync_global_shortcuts(&app, &defaults);
+    sync_quick_dock(&app, defaults.app.show_quick_dock);
     Ok(defaults)
 }
 

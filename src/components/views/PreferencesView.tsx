@@ -54,6 +54,22 @@ export function PreferencesView({
 
       <SettingsCard title="Desktop integration">
         <SettingsRow
+          title="Show floating quick dock"
+          description="Keep a compact draggable bar on screen for one-click screenshots, video recording, and library access."
+        >
+          <ToggleSwitch
+            ariaLabel="Show floating quick dock"
+            checked={settings.app.showQuickDock}
+            onChange={(checked) =>
+              onPatch((prev) => ({
+                ...prev,
+                app: { ...prev.app, showQuickDock: checked },
+              }))
+            }
+          />
+        </SettingsRow>
+
+        <SettingsRow
           title="Keep running in system tray"
           description="Closing the window minimizes Klipr to the tray so shortcuts stay active."
         >

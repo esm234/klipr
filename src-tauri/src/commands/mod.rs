@@ -2,6 +2,7 @@ pub mod capture;
 pub mod library;
 pub mod recorder;
 pub mod settings;
+pub mod windows;
 
 use crate::core::AppInfo;
 

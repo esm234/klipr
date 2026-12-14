@@ -6,6 +6,7 @@ mod tray;
 use commands::capture::{prewarm_overlay_window, OverlayState};
 use commands::recorder::{stop_recording_if_active, RecorderState};
 use commands::settings::SettingsState;
+use commands::windows::{sync_quick_dock, PreviewState};
 use tauri::http::{header, Response, StatusCode};
 use tauri::{Manager, WindowEvent};
 
@@ -17,6 +18,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(OverlayState::default())
         .manage(RecorderState::default())
+        .manage(PreviewState::default())
         .register_uri_scheme_protocol("klipr-frame", |ctx, _request| {
             let app = ctx.app_handle();
             let overlay_state = app.state::<OverlayState>();
@@ -52,6 +54,9 @@ pub fn run() {
             tray::setup_tray(app.handle())?;
             shortcuts::sync_global_shortcuts(app.handle(), &initial_config);
             prewarm_overlay_window(app.handle().clone());
+            if initial_config.app.show_quick_dock {
+                sync_quick_dock(app.handle(), true);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -98,6 +103,9 @@ pub fn run() {
             commands::recorder::start_video_recording,
             commands::recorder::stop_video_recording,
             commands::recorder::get_recording_status,
+            commands::windows::get_preview_capture,
+            commands::windows::close_preview_window,
+            commands::windows::open_main_window,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Klipr application");

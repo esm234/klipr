@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capabilities for the Klipr main, overlay, and recording windows",
-  "windows": ["main", "overlay", "recording"],
+  "description": "Default capabilities for all Klipr desktop windows",
+  "windows": ["main", "overlay", "recording", "dock", "preview"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
