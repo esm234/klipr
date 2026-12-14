@@ -19,7 +19,7 @@
 ## Features & Roadmap
 
 - [x] Tauri v2 + Rust + React + TypeScript project foundation & CI
-- [ ] Clean, native-inspired UI shell with customizable settings & shortcuts
+- [x] Clean, native-inspired UI shell with customizable settings & shortcuts
 - [ ] Local media library for screenshots and recordings (preview, copy, delete)
 - [ ] System tray integration & customizable global capture shortcut (e.g. `Alt+S`)
 - [ ] Region and fullscreen capture overlay for screenshots
