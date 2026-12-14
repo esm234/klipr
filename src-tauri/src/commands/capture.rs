@@ -125,7 +125,7 @@ pub fn capture_fullscreen_instant_inner(app: &AppHandle) -> Result<CaptureItem, 
     Ok(item)
 }
 
-fn cleanup_overlay_window(app: &AppHandle, restore_main: bool) {
+pub fn cleanup_overlay_window(app: &AppHandle, restore_main: bool) {
     if let Some(overlay_win) = app.get_webview_window("overlay") {
         let _ = overlay_win.close();
     }

@@ -4,6 +4,7 @@ mod shortcuts;
 mod tray;
 
 use commands::capture::OverlayState;
+use commands::recorder::RecorderState;
 use commands::settings::SettingsState;
 use tauri::{Manager, WindowEvent};
 
@@ -14,6 +15,7 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .manage(OverlayState::default())
+        .manage(RecorderState::default())
         .setup(|app| {
             let settings_state = commands::settings::init_settings_state(app.handle())?;
             let initial_config = settings_state
@@ -60,6 +62,9 @@ pub fn run() {
             commands::capture::confirm_screenshot_capture,
             commands::capture::cancel_capture_overlay,
             commands::capture::capture_fullscreen_now,
+            commands::recorder::start_video_recording,
+            commands::recorder::stop_video_recording,
+            commands::recorder::get_recording_status,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Klipr application");

@@ -1,4 +1,5 @@
 use crate::commands::capture::{capture_fullscreen_instant_inner, open_capture_overlay_inner};
+use crate::commands::recorder::toggle_recording_inner;
 use crate::core::config::KliprConfig;
 use tauri::AppHandle;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -32,6 +33,17 @@ pub fn sync_global_shortcuts(app: &AppHandle, config: &KliprConfig) {
                 let handle = app_handle.clone();
                 std::thread::spawn(move || {
                     let _ = capture_fullscreen_instant_inner(&handle);
+                });
+            }
+        });
+    }
+
+    if let Some(record_shortcut) = parse_shortcut(&config.shortcuts.toggle_recording) {
+        let _ = manager.on_shortcut(record_shortcut, |app_handle, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                let handle = app_handle.clone();
+                std::thread::spawn(move || {
+                    toggle_recording_inner(&handle);
                 });
             }
         });

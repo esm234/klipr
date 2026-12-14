@@ -1,10 +1,12 @@
 use crate::commands::capture::{capture_fullscreen_instant_inner, open_capture_overlay_inner};
+use crate::commands::recorder::{stop_recording_if_active, toggle_recording_inner};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 
 pub const MENU_NEW_CAPTURE: &str = "tray_new_capture";
 pub const MENU_FULLSCREEN: &str = "tray_fullscreen";
+pub const MENU_TOGGLE_RECORD: &str = "tray_toggle_record";
 pub const MENU_OPEN_MAIN: &str = "tray_open_main";
 pub const MENU_QUIT: &str = "tray_quit";
 
@@ -25,11 +27,28 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
         true,
         None::<&str>,
     )?;
+    let toggle_record = MenuItem::with_id(
+        app,
+        MENU_TOGGLE_RECORD,
+        "Start / Stop Recording",
+        true,
+        None::<&str>,
+    )?;
     let sep = PredefinedMenuItem::separator(app)?;
     let open_main = MenuItem::with_id(app, MENU_OPEN_MAIN, "Open Klipr", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, MENU_QUIT, "Quit Klipr", true, None::<&str>)?;
 
-    let menu = Menu::with_items(app, &[&new_capture, &fullscreen, &sep, &open_main, &quit])?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &new_capture,
+            &fullscreen,
+            &toggle_record,
+            &sep,
+            &open_main,
+            &quit,
+        ],
+    )?;
 
     let mut builder = TrayIconBuilder::with_id("klipr-tray")
         .menu(&menu)
@@ -48,11 +67,21 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
                     let _ = capture_fullscreen_instant_inner(&handle);
                 });
             }
+            MENU_TOGGLE_RECORD => {
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    toggle_recording_inner(&handle);
+                });
+            }
             MENU_OPEN_MAIN => {
                 show_main_window(app);
             }
             MENU_QUIT => {
-                app.exit(0);
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    stop_recording_if_active(&handle);
+                    handle.exit(0);
+                });
             }
             _ => {}
         })
